@@ -29,10 +29,15 @@ jobs:
           set -eu
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
-          # sdkmanager closes stdin after accepting the available licenses;
-          # yes may therefore receive SIGPIPE. Do not let that harmless
-          # producer-side exit fail the whole workflow.
-          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1
+          # Feed license answers from a regular file, not a yes|sdkmanager
+          # pipe. sdkmanager may stop reading early, which makes yes fail
+          # with SIGPIPE (Broken pipe) and aborts Actions under pipefail.
+          python3 - <<'PYLICENSE'
+          from pathlib import Path
+          Path("/tmp/android-sdk-licenses.txt").write_text("y\n" * 200)
+          PYLICENSE
+          "$SDKMANAGER" --licenses < /tmp/android-sdk-licenses.txt
+          rm -f /tmp/android-sdk-licenses.txt
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Setup Gradle
