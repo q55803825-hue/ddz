@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.31
+name: Build DouDiZhu APK v0.11.32
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.31-sdk-fix.zip'
+      - 'DouDiZhuCounter-v0.11.32-own-hand-zone-fix.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -23,32 +23,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK (use runner preinstalled SDK)
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
-          fi
-          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
-            echo "::error::找不到预装的 sdkmanager"
-            exit 1
-          fi
-          echo "使用 SDK Manager: $SDKMANAGER"
-          # sdkmanager 在许可全部接受后会提前关闭 stdin；这里不启用 pipefail，
-          # 避免 yes 因 Broken pipe 让整个步骤误报失败。
-          set +o pipefail
-          yes | "$SDKMANAGER" --licenses >/dev/null
-          LICENSE_STATUS=$?
-          set -o pipefail
-          if [ "$LICENSE_STATUS" -ne 0 ]; then
-            echo "SDK license 命令返回 $LICENSE_STATUS，继续检查所需组件安装状态"
-          fi
-          "$SDKMANAGER" --install 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" version
+      - name: Setup Android SDK and accept licenses
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -59,7 +39,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.31-sdk-fix.zip'
+          ZIP='DouDiZhuCounter-v0.11.32-own-hand-zone-fix.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -68,8 +48,9 @@ jobs:
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           APP_BUILD="$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionCode = 44' "$APP_BUILD"
-          grep -q 'versionName = "0.11.31"' "$APP_BUILD"
+          grep -q 'versionCode = 45' "$APP_BUILD"
+          grep -q 'versionName = "0.11.32"' "$APP_BUILD"
+          grep -q '斗地主记牌器 0.11.32' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
 
       - name: Build APK
         shell: bash
@@ -84,19 +65,17 @@ jobs:
           APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
           test -n "$APK"
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          AAPT="$BUILD_TOOLS/aapt"
-          APKSIGNER="$BUILD_TOOLS/apksigner"
-          BADGING=$("$AAPT" dump badging "$APK")
+          BADGING=$("$BUILD_TOOLS/aapt" dump badging "$APK")
           echo "$BADGING"
-          echo "$BADGING" | grep -q "versionCode='44'"
-          echo "$BADGING" | grep -q "versionName='0.11.31'"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          echo "$BADGING" | grep -q "versionCode='45'"
+          echo "$BADGING" | grep -q "versionName='0.11.32'"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p release
-          cp "$APK" 'release/斗地主记牌器-v0.11.31-已签名.apk'
+          cp "$APK" 'release/斗地主记牌器-v0.11.32-已签名.apk'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.11.31-已签名
+          name: 斗地主记牌器-v0.11.32-已签名
           path: release/*.apk
           if-no-files-found: error
