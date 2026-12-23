@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.31-own-hand-template-fix.zip'
+      - 'DouDiZhuCounter-v0.11.31-sdk-fix.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -23,17 +23,32 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept SDK licenses and install Android 35
+      - name: Setup Android SDK (use runner preinstalled SDK)
         shell: bash
         run: |
           set -euo pipefail
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::找不到预装的 sdkmanager"
+            exit 1
+          fi
+          echo "使用 SDK Manager: $SDKMANAGER"
+          # sdkmanager 在许可全部接受后会提前关闭 stdin；这里不启用 pipefail，
+          # 避免 yes 因 Broken pipe 让整个步骤误报失败。
           set +o pipefail
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          LICENSE_STATUS=$?
           set -o pipefail
-          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
+          if [ "$LICENSE_STATUS" -ne 0 ]; then
+            echo "SDK license 命令返回 $LICENSE_STATUS，继续检查所需组件安装状态"
+          fi
+          "$SDKMANAGER" --install 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" version
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -44,7 +59,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.31-own-hand-template-fix.zip'
+          ZIP='DouDiZhuCounter-v0.11.31-sdk-fix.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
