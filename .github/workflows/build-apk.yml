@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.27-newdeal-guard.zip'
+      - 'DouDiZhuCounter-v0.11.27-transparent-hand-lock.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.27-newdeal-guard.zip'
+          ZIP='DouDiZhuCounter-v0.11.27-transparent-hand-lock.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
