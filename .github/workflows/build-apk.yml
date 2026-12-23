@@ -24,6 +24,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -33,30 +36,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           ZIP="DouDiZhuCounter-v0.11.24-reset-bidding-scan.zip"
-
           if [ ! -f "$ZIP" ]; then
-            echo "::error::找不到源码压缩包"
+            echo "::error::找不到源码压缩包：$ZIP"
             exit 1
           fi
-
           mkdir -p project
           unzip -q "$ZIP" -d project
-
-          SETTINGS=$(find project -type f \( \
-            -name settings.gradle \
-            -o -name settings.gradle.kts \
-          \) -print -quit)
-
+          SETTINGS="$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
           if [ -z "$SETTINGS" ]; then
-            echo "::error::找不到 Gradle 项目配置"
+            echo "::error::找不到 settings.gradle 或 settings.gradle.kts"
             exit 1
           fi
-
-          PROJECT_DIR=$(dirname "$SETTINGS")
+          PROJECT_DIR="$(dirname "$SETTINGS")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
           echo "项目目录：$PROJECT_DIR"
 
       - name: Build APK
@@ -69,37 +62,31 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
-          APK=$(find "$PROJECT_DIR" -type f \
-            -path '*/build/outputs/apk/debug/*.apk' \
-            -print -quit)
-
+          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
           if [ -z "$APK" ]; then
-            echo "::error::没有找到 APK"
+            echo "::error::没有找到 debug APK"
             exit 1
           fi
-
-          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" \
-            -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
-
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          if [ -z "$BUILD_TOOLS" ]; then
+            echo "::error::没有找到 Android Build Tools"
+            exit 1
+          fi
           AAPT="$BUILD_TOOLS/aapt"
           APKSIGNER="$BUILD_TOOLS/apksigner"
-
-          BADGING=$("$AAPT" dump badging "$APK")
+          if [ ! -x "$AAPT" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "::error::aapt 或 apksigner 不存在"
+            exit 1
+          fi
+          BADGING="$("$AAPT" dump badging "$APK")"
           echo "$BADGING"
-
           echo "$BADGING" | grep -q "versionCode='37'"
           echo "$BADGING" | grep -q "versionName='0.11.24'"
-
           "$APKSIGNER" verify --verbose --print-certs "$APK"
-
           mkdir -p release
-
-          cp "$APK" \
-            "release/斗地主记牌器-v0.11.24-已签名.apk"
-
-          echo "APK版本检查通过"
-          echo "APK签名检查通过"
+          cp "$APK" "release/斗地主记牌器-v0.11.24-已签名.apk"
+          echo "APK版本检查通过：0.11.24 / 37"
+          echo "APK签名验证通过"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -107,4 +94,3 @@ jobs:
           name: 斗地主记牌器-v0.11.24-已签名
           path: release/*.apk
           if-no-files-found: error
-```
