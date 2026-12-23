@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.26
+name: Build DouDiZhu APK v0.11.27
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.26-newdeal-guard.zip'
+      - 'DouDiZhuCounter-v0.11.27-newdeal-guard.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.26-newdeal-guard.zip'
+          ZIP='DouDiZhuCounter-v0.11.27-newdeal-guard.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -51,8 +51,8 @@ jobs:
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           APP_BUILD="$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionCode = 39' "$APP_BUILD"
-          grep -q 'versionName = "0.11.26"' "$APP_BUILD"
+          grep -q 'versionCode = 40' "$APP_BUILD"
+          grep -q 'versionName = "0.11.27"' "$APP_BUILD"
 
       - name: Build APK
         shell: bash
@@ -69,15 +69,15 @@ jobs:
           APKSIGNER="$BUILD_TOOLS/apksigner"
           BADGING=$("$AAPT" dump badging "$APK")
           echo "$BADGING"
-          echo "$BADGING" | grep -q "versionCode='39'"
-          echo "$BADGING" | grep -q "versionName='0.11.26'"
+          echo "$BADGING" | grep -q "versionCode='40'"
+          echo "$BADGING" | grep -q "versionName='0.11.27'"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           mkdir -p release
-          cp "$APK" 'release/斗地主记牌器-v0.11.26-已签名.apk'
+          cp "$APK" 'release/斗地主记牌器-v0.11.27-已签名.apk'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.11.26-已签名
+          name: 斗地主记牌器-v0.11.27-已签名
           path: release/*.apk
           if-no-files-found: error
