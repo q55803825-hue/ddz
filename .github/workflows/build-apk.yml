@@ -1,3 +1,4 @@
+```yaml
 name: Build DouDiZhu APK v0.11.24
 
 on:
@@ -7,9 +8,13 @@ on:
       - 'DouDiZhuCounter-v0.11.24-reset-bidding-scan.zip'
       - '.github/workflows/build-apk.yml'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,37 +34,77 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.24-reset-bidding-scan.zip'
-          test -f "$ZIP"
+
+          ZIP="DouDiZhuCounter-v0.11.24-reset-bidding-scan.zip"
+
+          if [ ! -f "$ZIP" ]; then
+            echo "::error::找不到源码压缩包"
+            exit 1
+          fi
+
           mkdir -p project
           unzip -q "$ZIP" -d project
-          SETTINGS=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
-          test -n "$SETTINGS"
+
+          SETTINGS=$(find project -type f \( \
+            -name settings.gradle \
+            -o -name settings.gradle.kts \
+          \) -print -quit)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "::error::找不到 Gradle 项目"
+            exit 1
+          fi
+
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          APP_BUILD=$(find "$PROJECT_DIR" -path '*/src/main/AndroidManifest.xml' -prune -o -type f \( -name build.gradle -o -name build.gradle.kts \) -print | head -n 1)
-          test -n "$APP_BUILD"
-          grep -q 'versionName[[:space:]]*[=(][[:space:]]*["'"']0\.11\.24' "$APP_BUILD"
-          grep -q 'versionCode[[:space:]]*[=(][[:space:]]*37' "$APP_BUILD"
+
+          echo "项目目录：$PROJECT_DIR"
 
       - name: Build APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug
+        run: |
+          set -euo pipefail
+          gradle -p "$PROJECT_DIR" assembleDebug
 
-      - name: Verify APK version and signature
+      - name: Verify APK
         shell: bash
         run: |
           set -euo pipefail
-          APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
-          test -n "$APK"
-          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose --print-certs "$APK"
-          AAPT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/aapt"
-          "$AAPT" dump badging "$APK" | grep -E "package: name=.*versionCode='37'.*versionName='0.11.24'"
+
+          APK=$(find "$PROJECT_DIR" -type f \
+            -path '*/build/outputs/apk/debug/*.apk' \
+            -print -quit)
+
+          if [ -z "$APK" ]; then
+            echo "::error::没有找到 APK"
+            exit 1
+          fi
+
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" \
+            -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+
+          AAPT="$BUILD_TOOLS/aapt"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+
+          BADGING=$("$AAPT" dump badging "$APK")
+          echo "$BADGING"
+
+          echo "$BADGING" | grep -q "versionCode='37'"
+          echo "$BADGING" | grep -q "versionName='0.11.24'"
+
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+
           mkdir -p release
-          cp "$APK" 'release/斗地主记牌器-v0.11.24-已签名.apk'
+
+          cp "$APK" \
+            "release/斗地主记牌器-v0.11.24-已签名.apk"
+
+          echo "APK版本检查通过"
+          echo "APK签名检查通过"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: 斗地主记牌器-v0.11.24-已签名
-          path: release/斗地主记牌器-v0.11.24-已签名.apk
+          path: release/*.apk
           if-no-files-found: error
+```
