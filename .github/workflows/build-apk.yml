@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.44
+name: Build DouDiZhu APK v0.11.45
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.44-scrollview-compile-fix.zip'
+      - 'DouDiZhuCounter-v0.11.45-own-hand-per-card.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.44-scrollview-compile-fix.zip'
+          ZIP='DouDiZhuCounter-v0.11.45-own-hand-per-card.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -52,10 +52,10 @@ jobs:
           test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          grep -q 'versionCode = 57' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "0.11.44"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'isFillViewport = true' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
-          ! grep -q 'fillViewport = true' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          grep -q 'versionCode = 58' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "0.11.45"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'ownHandPerCard' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
+          grep -q 'recognize(card, 0.50f' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
 
       - name: Build APK
         shell: bash
@@ -70,11 +70,11 @@ jobs:
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$BUILD_TOOLS/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" 'output/DouDiZhuCounter-v0.11.44-debug.apk'
+          cp "$APK" 'output/DouDiZhuCounter-v0.11.45-debug.apk'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.11.44-APK
-          path: output/DouDiZhuCounter-v0.11.44-debug.apk
+          name: 斗地主记牌器-v0.11.45-APK
+          path: output/DouDiZhuCounter-v0.11.45-debug.apk
           if-no-files-found: error
