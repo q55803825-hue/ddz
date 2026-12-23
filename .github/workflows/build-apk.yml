@@ -26,9 +26,13 @@ jobs:
       - name: Install Android SDK components
         shell: bash
         run: |
-          set -euo pipefail
+          set -eu
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          test -x "$SDKMANAGER"
+          # sdkmanager closes stdin after accepting the available licenses;
+          # yes may therefore receive SIGPIPE. Do not let that harmless
+          # producer-side exit fail the whole workflow.
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Setup Gradle
