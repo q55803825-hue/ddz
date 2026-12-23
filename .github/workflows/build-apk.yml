@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.24
+name: Build DouDiZhu APK v0.11.26
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.24-reset-bidding-scan.zip'
+      - 'DouDiZhuCounter-v0.11.26-newdeal-guard.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -13,7 +13,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,24 +27,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${ANDROID_HOME:-}" ]; then
-            echo "::error::GitHub runner did not provide ANDROID_HOME"
-            exit 1
-          fi
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          test -d "$ANDROID_HOME/platforms" || {
-            echo "::error::Android SDK platforms directory is missing"
-            exit 1
-          }
-          test -d "$ANDROID_HOME/build-tools" || {
-            echo "::error::Android build-tools directory is missing"
-            exit 1
-          }
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --licenses >/dev/null || true
-          fi
-          echo "Android SDK is available."
+          test -n "${ANDROID_HOME:-}"
+          test -d "$ANDROID_HOME/platforms/android-35"
+          test -d "$ANDROID_HOME/build-tools"
+          echo "Android SDK: $ANDROID_HOME"
+          ls "$ANDROID_HOME/build-tools"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -56,67 +42,42 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="DouDiZhuCounter-v0.11.24-reset-bidding-scan.zip"
-          if [ ! -f "$ZIP" ]; then
-            echo "::error::找不到源码压缩包：$ZIP"
-            exit 1
-          fi
+          ZIP='DouDiZhuCounter-v0.11.26-newdeal-guard.zip'
+          test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
-          SETTINGS="$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
-          if [ -z "$SETTINGS" ]; then
-            echo "::error::找不到 settings.gradle 或 settings.gradle.kts"
-            exit 1
-          fi
-          PROJECT_DIR="$(dirname "$SETTINGS")"
+          SETTINGS=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          test -n "$SETTINGS"
+          PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "项目目录：$PROJECT_DIR"
+          APP_BUILD="$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 39' "$APP_BUILD"
+          grep -q 'versionName = "0.11.26"' "$APP_BUILD"
 
       - name: Build APK
         shell: bash
-        run: |
-          set -euo pipefail
-          gradle -p "$PROJECT_DIR" assembleDebug
+        run: gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Verify APK version and signature
         shell: bash
         run: |
           set -euo pipefail
-          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
-          if [ -z "$APK" ]; then
-            echo "::error::没有找到 debug APK"
-            exit 1
-          fi
-          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          if [ -z "$BUILD_TOOLS" ]; then
-            echo "::error::没有找到 Android Build Tools"
-            exit 1
-          fi
+          APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
+          test -n "$APK"
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
           AAPT="$BUILD_TOOLS/aapt"
           APKSIGNER="$BUILD_TOOLS/apksigner"
-          if [ ! -x "$AAPT" ] || [ ! -x "$APKSIGNER" ]; then
-            echo "::error::aapt 或 apksigner 不存在"
-            exit 1
-          fi
-          BADGING="$("$AAPT" dump badging "$APK")"
+          BADGING=$("$AAPT" dump badging "$APK")
           echo "$BADGING"
-          echo "$BADGING" | grep -q "versionCode='37'" || {
-            echo "::error::APK versionCode 不是 37"
-            exit 1
-          }
-          echo "$BADGING" | grep -q "versionName='0.11.24'" || {
-            echo "::error::APK versionName 不是 0.11.24"
-            exit 1
-          }
+          echo "$BADGING" | grep -q "versionCode='39'"
+          echo "$BADGING" | grep -q "versionName='0.11.26'"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           mkdir -p release
-          cp "$APK" "release/斗地主记牌器-v0.11.24-已签名.apk"
-          echo "APK版本检查通过：0.11.24 / 37"
-          echo "APK签名验证通过"
+          cp "$APK" 'release/斗地主记牌器-v0.11.26-已签名.apk'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.11.24-已签名
+          name: 斗地主记牌器-v0.11.26-已签名
           path: release/*.apk
           if-no-files-found: error
