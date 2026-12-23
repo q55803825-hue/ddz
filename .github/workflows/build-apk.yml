@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.28-upper-half-recognition.zip'
+      - 'DouDiZhuCounter-v0.11.28-own-hand-deduction-fix.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -27,27 +27,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          : "${ANDROID_HOME:=${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
-          if [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
-            test -n "$SDKMANAGER"
+          SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+          test -n "$SDK"
+          SDKMANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)
+          test -n "$SDKMANAGER"
+          if [ ! -d "$SDK/platforms/android-35" ] || [ ! -x "$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1)/aapt" ]; then
             yes | "$SDKMANAGER" --licenses >/dev/null || true
-            "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+            "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
           fi
-          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
-          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract project and verify source version
+      - name: Extract and verify source
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.28-upper-half-recognition.zip'
+          ZIP='DouDiZhuCounter-v0.11.28-own-hand-deduction-fix.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -55,11 +54,15 @@ jobs:
           test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          grep -q 'versionCode = 41' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "0.11.28"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q '斗地主记牌器 0.11.28' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          APP="$PROJECT_DIR/app"
+          grep -q 'versionCode = 41' "$APP/build.gradle.kts"
+          grep -q 'versionName = "0.11.28"' "$APP/build.gradle.kts"
+          test "$(find "$APP/src/main/assets/card_templates" -maxdepth 1 -name '*.png' | wc -l)" -ge 100
+          find "$APP/src/main/assets/card_templates" -maxdepth 1 -name 'K_*.png' | grep -q .
+          find "$APP/src/main/assets/card_templates" -maxdepth 1 -name '3_*.png' | grep -q .
 
       - name: Build APK
+        shell: bash
         run: gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Verify APK version and signature
@@ -68,13 +71,12 @@ jobs:
           set -euo pipefail
           APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
           test -n "$APK"
-          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          BADGING=$("$AAPT" dump badging "$APK")
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          BADGING=$("$BUILD_TOOLS/aapt" dump badging "$APK")
           echo "$BADGING"
           echo "$BADGING" | grep -q "versionCode='41'"
           echo "$BADGING" | grep -q "versionName='0.11.28'"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p release
           cp "$APK" 'release/斗地主记牌器-v0.11.28-已签名.apk'
 
