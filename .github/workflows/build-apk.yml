@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.34
+name: Build DouDiZhu APK v0.11.35
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.34-own-recognition-reset.zip'
+      - 'DouDiZhuCounter-v0.11.35-own-hand-deduction-fix.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -13,144 +13,73 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      # 1. 下载仓库源码
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 2. 安装 Java
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      # 3. 安装 Android SDK
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      # 4. 安装 Android 编译组件
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
 
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
-      # 5. 安装 Gradle 8.9
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      # 6. 解压源码并寻找项目目录
-      - name: Extract project
+      - name: Extract project and verify source version
         shell: bash
         run: |
           set -euo pipefail
+          ZIP='DouDiZhuCounter-v0.11.35-own-hand-deduction-fix.zip'
+          test -f "$ZIP"
+          mkdir -p project
+          unzip -q "$ZIP" -d project
+          SETTINGS=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          test -n "$SETTINGS"
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          APP_BUILD="$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 48' "$APP_BUILD"
+          grep -q 'versionName = "0.11.35"' "$APP_BUILD"
+          grep -q '斗地主记牌器 0.11.35' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          ! grep -q 'hasLandlordBadge' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
 
-          ZIP="DouDiZhuCounter-v0.11.34-own-recognition-reset.zip"
-
-          echo "检查源码 ZIP..."
-          ls -lah
-
-          if [ ! -f "$ZIP" ]; then
-            echo "::error::找不到源码 ZIP：$ZIP"
-            exit 1
-          fi
-
-          mkdir -p "$GITHUB_WORKSPACE/project"
-
-          unzip -q "$ZIP" -d "$GITHUB_WORKSPACE/project"
-
-          echo "检查解压后的文件..."
-          find "$GITHUB_WORKSPACE/project" -maxdepth 4 -type f | head -n 100
-
-          SETTINGS=$(find "$GITHUB_WORKSPACE/project" -type f \
-            \( -name settings.gradle -o -name settings.gradle.kts \) \
-            -print -quit)
-
-          if [ -z "$SETTINGS" ]; then
-            echo "::error::源码中找不到 settings.gradle"
-            exit 1
-          fi
-
-          ROOT=$(dirname "$SETTINGS")
-
-          echo "项目根目录：$ROOT"
-
-          if [ ! -f "$ROOT/build.gradle" ] && [ ! -f "$ROOT/build.gradle.kts" ]; then
-            echo "::error::项目根目录找不到 build.gradle 或 build.gradle.kts"
-            exit 1
-          fi
-
-          echo "PROJECT_ROOT=$ROOT" >> "$GITHUB_ENV"
-
-      # 7. 编译 APK（不再要求源码必须包含 gradlew）
       - name: Build APK
         shell: bash
         run: |
           set -euo pipefail
+          gradle -p "$PROJECT_DIR" assembleDebug
 
-          echo "项目目录：$PROJECT_ROOT"
-
-          gradle --version
-
-          gradle -p "$PROJECT_ROOT" \
-            --no-daemon \
-            --stacktrace \
-            assembleDebug
-
-      # 8. 检查 APK 并按版本号命名
-      - name: Verify APK and copy
+      - name: Verify APK version and signature
         shell: bash
         run: |
           set -euo pipefail
-
-          echo "搜索 APK..."
-
-          APK=$(find "$PROJECT_ROOT" -type f \
-            -path '*/build/outputs/apk/debug/*.apk' \
-            -print -quit)
-
-          if [ -z "$APK" ]; then
-            echo "::error::没有找到编译生成的 APK"
-            exit 1
-          fi
-
+          APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
+          test -n "$APK"
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          BADGING=$("$BUILD_TOOLS/aapt" dump badging "$APK")
+          echo "$BADGING"
+          echo "$BADGING" | grep -q "versionCode='48'"
+          echo "$BADGING" | grep -q "versionName='0.11.35'"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          mkdir -p release
+          cp "$APK" 'release/斗地主记牌器-v0.11.35-已签名.apk'
 
-          "$BUILD_TOOLS/apksigner" verify "$APK"
-
-          mkdir -p "$GITHUB_WORKSPACE/output"
-
-          cp "$APK" \
-            "$GITHUB_WORKSPACE/output/DouDiZhuCounter-v0.11.34-debug.apk"
-
-          echo "APK 编译成功："
-          ls -lh "$GITHUB_WORKSPACE/output"
-
-      # 9. 保存编译日志
-      - name: Upload diagnostic logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: 斗地主记牌器-v0.11.34-build-logs
-          path: |
-            project/**/build/outputs/**/*.txt
-          if-no-files-found: warn
-
-      # 10. 上传 APK
       - name: Upload APK
-        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.11.34-APK
-          path: output/DouDiZhuCounter-v0.11.34-debug.apk
+          name: 斗地主记牌器-v0.11.35-已签名
+          path: release/*.apk
           if-no-files-found: error
