@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.30
+name: Build DouDiZhu APK v0.11.31
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.30-ocr-corner-joker-fix.zip'
+      - 'DouDiZhuCounter-v0.11.31-own-hand-template-fix.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -23,33 +23,28 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK components
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept SDK licenses and install Android 35
         shell: bash
         run: |
-          set -eu
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          test -x "$SDKMANAGER"
-          # Feed license answers from a regular file, not a yes|sdkmanager
-          # pipe. sdkmanager may stop reading early, which makes yes fail
-          # with SIGPIPE (Broken pipe) and aborts Actions under pipefail.
-          python3 - <<'PYLICENSE'
-          from pathlib import Path
-          Path("/tmp/android-sdk-licenses.txt").write_text("y\n" * 200)
-          PYLICENSE
-          "$SDKMANAGER" --licenses < /tmp/android-sdk-licenses.txt
-          rm -f /tmp/android-sdk-licenses.txt
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          set -euo pipefail
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          set -o pipefail
+          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract project
+      - name: Extract project and verify source version
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.30-ocr-corner-joker-fix.zip'
+          ZIP='DouDiZhuCounter-v0.11.31-own-hand-template-fix.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -58,14 +53,14 @@ jobs:
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           APP_BUILD="$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionCode = 43' "$APP_BUILD"
-          grep -q 'versionName = "0.11.30"' "$APP_BUILD"
-          grep -q 'recognizeJokers' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
-          grep -q 'OCR is the primary source' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q 'versionCode = 44' "$APP_BUILD"
+          grep -q 'versionName = "0.11.31"' "$APP_BUILD"
 
       - name: Build APK
         shell: bash
-        run: gradle -p "$PROJECT_DIR" assembleDebug
+        run: |
+          set -euo pipefail
+          gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Verify APK version and signature
         shell: bash
@@ -74,17 +69,19 @@ jobs:
           APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
           test -n "$APK"
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          BADGING=$("$BUILD_TOOLS/aapt" dump badging "$APK")
+          AAPT="$BUILD_TOOLS/aapt"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          BADGING=$("$AAPT" dump badging "$APK")
           echo "$BADGING"
-          echo "$BADGING" | grep -q "versionCode='43'"
-          echo "$BADGING" | grep -q "versionName='0.11.30'"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          echo "$BADGING" | grep -q "versionCode='44'"
+          echo "$BADGING" | grep -q "versionName='0.11.31'"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
           mkdir -p release
-          cp "$APK" 'release/斗地主记牌器-v0.11.30-已签名.apk'
+          cp "$APK" 'release/斗地主记牌器-v0.11.31-已签名.apk'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.11.30-已签名
+          name: 斗地主记牌器-v0.11.31-已签名
           path: release/*.apk
           if-no-files-found: error
