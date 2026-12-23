@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.29
+name: Build DouDiZhu APK v0.11.30
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.29-own-hand-ocr-restore.zip'
+      - 'DouDiZhuCounter-v0.11.30-ocr-corner-joker-fix.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -23,30 +23,24 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Ensure Android SDK packages
+      - name: Install Android SDK components
         shell: bash
         run: |
           set -euo pipefail
-          SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
-          test -n "$SDK"
-          SDKMANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)
-          test -n "$SDKMANAGER"
-          if [ ! -d "$SDK/platforms/android-35" ] || [ ! -x "$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1)/aapt" ]; then
-            yes | "$SDKMANAGER" --licenses >/dev/null || true
-            "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
-          fi
-          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract and verify source
+      - name: Extract project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.29-own-hand-ocr-restore.zip'
+          ZIP='DouDiZhuCounter-v0.11.30-ocr-corner-joker-fix.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -54,12 +48,11 @@ jobs:
           test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          APP="$PROJECT_DIR/app"
-          grep -q 'versionCode = 42' "$APP/build.gradle.kts"
-          grep -q 'versionName = "0.11.29"' "$APP/build.gradle.kts"
-          test "$(find "$APP/src/main/assets/card_templates" -maxdepth 1 -name '*.png' | wc -l)" -ge 100
-          find "$APP/src/main/assets/card_templates" -maxdepth 1 -name 'K_*.png' | grep -q .
-          find "$APP/src/main/assets/card_templates" -maxdepth 1 -name '3_*.png' | grep -q .
+          APP_BUILD="$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 43' "$APP_BUILD"
+          grep -q 'versionName = "0.11.30"' "$APP_BUILD"
+          grep -q 'recognizeJokers' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
+          grep -q 'OCR is the primary source' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
 
       - name: Build APK
         shell: bash
@@ -71,18 +64,18 @@ jobs:
           set -euo pipefail
           APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
           test -n "$APK"
-          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           BADGING=$("$BUILD_TOOLS/aapt" dump badging "$APK")
           echo "$BADGING"
-          echo "$BADGING" | grep -q "versionCode='42'"
-          echo "$BADGING" | grep -q "versionName='0.11.29'"
+          echo "$BADGING" | grep -q "versionCode='43'"
+          echo "$BADGING" | grep -q "versionName='0.11.30'"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p release
-          cp "$APK" 'release/斗地主记牌器-v0.11.29-已签名.apk'
+          cp "$APK" 'release/斗地主记牌器-v0.11.30-已签名.apk'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.11.29-已签名
+          name: 斗地主记牌器-v0.11.30-已签名
           path: release/*.apk
           if-no-files-found: error
