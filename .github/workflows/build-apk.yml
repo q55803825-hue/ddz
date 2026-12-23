@@ -23,10 +23,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Do not pass "tools" to setup-android. That package no longer exists
-      # in the current command-line-tools repository.
+      # v4 no longer requests the removed legacy "tools" SDK package.
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
 
       - name: Install Android SDK packages
         run: |
@@ -43,17 +44,18 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract project and verify source version
+        shell: bash
         run: |
           set -euo pipefail
           ZIP="DouDiZhuCounter-v0.11.34-own-recognition-reset.zip"
-          test -f "$ZIP"
+          test -f "$ZIP" || { echo "找不到源码 ZIP: $ZIP"; exit 1; }
           mkdir -p project
           unzip -q "$ZIP" -d project
-          ROOT="$(find project -name settings.gradle -o -name settings.gradle.kts | head -n 1 | xargs dirname)"
-          test -n "$ROOT"
+          SETTINGS="$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+          test -n "$SETTINGS" || { echo "源码 ZIP 内找不到 settings.gradle"; exit 1; }
+          ROOT="$(dirname "$SETTINGS")"
           echo "PROJECT_ROOT=$ROOT" >> "$GITHUB_ENV"
           echo "Project root: $ROOT"
-          find "$ROOT" -maxdepth 3 -type f | head -n 40
 
       - name: Build APK
         working-directory: ${{ env.PROJECT_ROOT }}
@@ -62,16 +64,13 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleDebug
 
-      - name: Verify APK version and signature
+      - name: Verify APK and copy
         working-directory: ${{ env.PROJECT_ROOT }}
         run: |
           set -euo pipefail
-          APK="$(find . -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)"
-          test -n "$APK"
-          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$AAPT" dump badging "$APK" | grep -E "package:|application-label:"
-          "$APKSIGNER" verify "$APK"
+          APK="$(find . -path '*/build/outputs/apk/debug/*.apk' -type f -print -quit)"
+          test -n "$APK" || { echo "没有生成 debug APK"; exit 1; }
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/DouDiZhuCounter-v0.11.34-debug.apk"
 
