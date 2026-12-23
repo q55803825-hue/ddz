@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.28
+name: Build DouDiZhu APK v0.11.29
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.28-own-hand-deduction-fix.zip'
+      - 'DouDiZhuCounter-v0.11.29-own-hand-ocr-restore.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.28-own-hand-deduction-fix.zip'
+          ZIP='DouDiZhuCounter-v0.11.29-own-hand-ocr-restore.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -55,8 +55,8 @@ jobs:
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           APP="$PROJECT_DIR/app"
-          grep -q 'versionCode = 41' "$APP/build.gradle.kts"
-          grep -q 'versionName = "0.11.28"' "$APP/build.gradle.kts"
+          grep -q 'versionCode = 42' "$APP/build.gradle.kts"
+          grep -q 'versionName = "0.11.29"' "$APP/build.gradle.kts"
           test "$(find "$APP/src/main/assets/card_templates" -maxdepth 1 -name '*.png' | wc -l)" -ge 100
           find "$APP/src/main/assets/card_templates" -maxdepth 1 -name 'K_*.png' | grep -q .
           find "$APP/src/main/assets/card_templates" -maxdepth 1 -name '3_*.png' | grep -q .
@@ -74,15 +74,15 @@ jobs:
           BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
           BADGING=$("$BUILD_TOOLS/aapt" dump badging "$APK")
           echo "$BADGING"
-          echo "$BADGING" | grep -q "versionCode='41'"
-          echo "$BADGING" | grep -q "versionName='0.11.28'"
+          echo "$BADGING" | grep -q "versionCode='42'"
+          echo "$BADGING" | grep -q "versionName='0.11.29'"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p release
-          cp "$APK" 'release/斗地主记牌器-v0.11.28-已签名.apk'
+          cp "$APK" 'release/斗地主记牌器-v0.11.29-已签名.apk'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.11.28-已签名
+          name: 斗地主记牌器-v0.11.29-已签名
           path: release/*.apk
           if-no-files-found: error
