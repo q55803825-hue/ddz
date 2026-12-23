@@ -24,8 +24,28 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Check preinstalled Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_HOME:-}" ]; then
+            echo "::error::GitHub runner did not provide ANDROID_HOME"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          test -d "$ANDROID_HOME/platforms" || {
+            echo "::error::Android SDK platforms directory is missing"
+            exit 1
+          }
+          test -d "$ANDROID_HOME/build-tools" || {
+            echo "::error::Android build-tools directory is missing"
+            exit 1
+          }
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+          fi
+          echo "Android SDK is available."
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -80,8 +100,14 @@ jobs:
           fi
           BADGING="$("$AAPT" dump badging "$APK")"
           echo "$BADGING"
-          echo "$BADGING" | grep -q "versionCode='37'"
-          echo "$BADGING" | grep -q "versionName='0.11.24'"
+          echo "$BADGING" | grep -q "versionCode='37'" || {
+            echo "::error::APK versionCode 不是 37"
+            exit 1
+          }
+          echo "$BADGING" | grep -q "versionName='0.11.24'" || {
+            echo "::error::APK versionName 不是 0.11.24"
+            exit 1
+          }
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           mkdir -p release
           cp "$APK" "release/斗地主记牌器-v0.11.24-已签名.apk"
