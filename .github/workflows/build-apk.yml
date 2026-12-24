@@ -46,6 +46,7 @@ jobs:
           SETTINGS=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
           test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           grep -q 'versionCode = 100' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionName = "0.11.88"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q '斗地主记牌器 0.11.88' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
