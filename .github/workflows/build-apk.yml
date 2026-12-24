@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.66
+name: Build DouDiZhu APK v0.11.68
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.66-four-real-hand-template-library.zip'
+      - 'DouDiZhuCounter-v0.11.68-same-method-live-scan.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.66-four-real-hand-template-library.zip'
+          ZIP='DouDiZhuCounter-v0.11.68-same-method-live-scan.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -52,20 +52,20 @@ jobs:
           test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          grep -q 'versionCode = 79' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "0.11.66"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q '斗地主记牌器 0.11.66' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          grep -q 'versionCode = 80' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "0.11.68"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q '斗地主记牌器 0.11.68' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
           grep -Fq 'crop(full, 0.2392578f, 0.6322581f, 0.878f, 0.8709677f)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           ! grep -q 'expandedZone' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -Fq 'crop(full, 0.245f, 0.245f, 0.505f, 0.445f)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -Fq 'crop(full, 0.495f, 0.245f, 0.810f, 0.445f)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           test $(find "$PROJECT_DIR/app/src/main/assets/card_templates" -name '*_livehand.png' | wc -l) -ge 40
-          grep -q '自己手牌使用上下家同一识别方法' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q '自己手牌实时扫描' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -Fq 'source = ownZone' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -Fq 'excludedRects = jokerExclusions' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           ! grep -q 'recognizeOwnHandLikeOpponents' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
           grep -Fq 'fun addOwnCards(ranks: List<String>)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardCounter.kt"
-          grep -Fq '连续3帧结果一致后' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -Fq '连续两次扫描结果一致后' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           ! grep -q 'ownHandTextRecognizer' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           ! grep -q 'recognizeOwnHandLegacyOcr' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -q '复制日志' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
@@ -84,11 +84,11 @@ jobs:
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$BUILD_TOOLS/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" 'output/DouDiZhuCounter-v0.11.66-debug.apk'
+          cp "$APK" 'output/DouDiZhuCounter-v0.11.68-debug.apk'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.11.66-APK
-          path: output/DouDiZhuCounter-v0.11.66-debug.apk
+          name: 斗地主记牌器-v0.11.68-APK
+          path: output/DouDiZhuCounter-v0.11.68-debug.apk
           if-no-files-found: error
