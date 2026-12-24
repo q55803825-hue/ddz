@@ -64,10 +64,11 @@ jobs:
           ! find "$PROJECT_DIR/app/src/main/assets/card_templates" -maxdepth 1 -name 'JOKER_*.png' | grep -q .
           ! find "$PROJECT_DIR/app/src/main/assets/card_templates" -maxdepth 1 -name '*72*centered*.png' | grep -q .
           grep -q '自己手牌每帧持续扫描' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -Fq 'val jokerZone = Bitmap.createBitmap(ownZone, 0, 0, ownZone.width, ownZone.height)'
-          grep -Fq 'source = ownZone' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -Fq 'excludedRects = jokerExclusions' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -Fq '连续两次扫描结果一致后' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          CAPTURE="$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -Fq 'val jokerZone = Bitmap.createBitmap(ownZone, 0, 0, ownZone.width, ownZone.height)' "$CAPTURE"
+          grep -Fq 'source = ownZone' "$CAPTURE"
+          grep -Fq 'excludedRects = jokerExclusions' "$CAPTURE"
+          grep -Fq '连续两次扫描结果一致后' "$CAPTURE"
 
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
