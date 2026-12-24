@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.75
+name: Build DouDiZhu APK v0.11.76
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.75-big-joker-color-fix.zip'
+      - 'DouDiZhuCounter-v0.11.76-joker-first-four-cards.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.75-big-joker-color-fix.zip'
+          ZIP='DouDiZhuCounter-v0.11.76-joker-first-four-cards.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -52,9 +52,9 @@ jobs:
           test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          grep -q 'versionCode = 87' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "0.11.75"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q '斗地主记牌器 0.11.75' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          grep -q 'versionCode = 88' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "0.11.76"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q '斗地主记牌器 0.11.76' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
           grep -Fq 'val ownZone = crop(full, 0.2392578f, 0.6322581f, 0.878f, ownBottom)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -Fq 'fun ownHandScanBottomFraction(source: Bitmap): Float' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           test "$(find "$PROJECT_DIR/app/src/main/assets/card_templates" -maxdepth 1 -name '*.png' | wc -l)" -ge 30
@@ -64,6 +64,7 @@ jobs:
           ! find "$PROJECT_DIR/app/src/main/assets/card_templates" -maxdepth 1 -name 'JOKER_*.png' | grep -q .
           ! find "$PROJECT_DIR/app/src/main/assets/card_templates" -maxdepth 1 -name '*72*centered*.png' | grep -q .
           grep -q '自己手牌每帧持续扫描' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -Fq 'val jokerWidth = (ownZone.width * 0.30f)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -Fq 'source = ownZone' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -Fq 'excludedRects = jokerExclusions' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -Fq '连续两次扫描结果一致后' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
@@ -80,11 +81,11 @@ jobs:
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$BUILD_TOOLS/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" 'output/DouDiZhuCounter-v0.11.75-debug.apk'
+          cp "$APK" 'output/DouDiZhuCounter-v0.11.76-debug.apk'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.11.75-APK
-          path: output/DouDiZhuCounter-v0.11.75-debug.apk
+          name: 斗地主记牌器-v0.11.76-APK
+          path: output/DouDiZhuCounter-v0.11.76-debug.apk
           if-no-files-found: error
