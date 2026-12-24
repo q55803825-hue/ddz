@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.95-bottom-back-repeat-reset.zip'
+          ZIP='DouDiZhuCounter-v0.11.95-left-hand-expand-three-cards-opponent-jokers.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
