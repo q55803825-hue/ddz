@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.81
+name: Build DouDiZhu APK v0.11.81 fixed
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.81-own-scan-down.zip'
+      - 'DouDiZhuCounter-v0.11.81-real-big-joker-template.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.81-own-scan-down.zip'
+          ZIP='DouDiZhuCounter-v0.11.81-real-big-joker-template.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
