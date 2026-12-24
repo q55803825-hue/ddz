@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.78-joker-full-own-zone.zip'
+      - 'DouDiZhuCounter-v0.11.78-all-zones-joker.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.78-joker-full-own-zone.zip'
+          ZIP='DouDiZhuCounter-v0.11.78-all-zones-joker.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -64,10 +64,13 @@ jobs:
           ! find "$PROJECT_DIR/app/src/main/assets/card_templates" -maxdepth 1 -name 'JOKER_*.png' | grep -q .
           ! find "$PROJECT_DIR/app/src/main/assets/card_templates" -maxdepth 1 -name '*72*centered*.png' | grep -q .
           grep -q '自己手牌每帧持续扫描' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -Fq 'val jokerZone = Bitmap.createBitmap(ownZone, 0, 0, ownZone.width, ownZone.height)'
-          grep -Fq 'source = ownZone' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -Fq 'excludedRects = jokerExclusions' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -Fq '0.52f, 0.64f, 0.018f, true, 1.0f' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          CAPTURE="$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -Fq 'val jokerZone = Bitmap.createBitmap(ownZone, 0, 0, ownZone.width, ownZone.height)' "$CAPTURE"
+          grep -Fq 'source = ownZone' "$CAPTURE"
+          grep -Fq 'excludedRects = jokerExclusions' "$CAPTURE"
+          grep -Fq 'val upperNow = imageRecognizer.recognize(zones[0].second, 0.52f, 0.64f, 0.018f, true, 1.0f)' "$CAPTURE"
+          grep -Fq 'val lowerNow = imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, true, 1.0f)' "$CAPTURE"
+          grep -Fq 'val bottomNow = imageRecognizer.recognize(bottomZone, 0.41f)' "$CAPTURE"
           grep -Fq '连续两次扫描结果一致后' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
 
       - name: Build APK
