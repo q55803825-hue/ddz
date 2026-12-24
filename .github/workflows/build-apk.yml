@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.94
+name: Build DouDiZhu APK v0.12.0
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.94-left-hand-extend-three-cards.zip'
+      - 'DouDiZhuCounter-v0.12.0-source.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -35,11 +35,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Extract project and verify
+      - name: Extract project and verify version, scan zones and templates
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.94-left-hand-extend-three-cards.zip'
+          ZIP='DouDiZhuCounter-v0.12.0-source.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -47,11 +47,19 @@ jobs:
           test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          grep -q 'versionCode = 106' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "0.11.94"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -Fq 'nowMs - lastBottomScanAtUptimeMs >= 2000L' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -Fq 'crop(full, 0.125f, 0.6322581f, 0.878f, ownBottom)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          ! grep -q 'ownDebugLog' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q 'versionCode = 107' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "0.12.0"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q '斗地主记牌器 0.12.0' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          grep -q 'crop(full, 0.193f, 0.6322581f, 1.0f, ownBottom)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q 'crop(full, 0.193f, 0.245f, 0.5f, 0.445f)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q 'crop(full, 0.5f, 0.245f, 0.724f, 0.445f)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q 'detectJokers = true' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          ! grep -q 'jokerZone\|jokerWidth' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          for folder in card_templates_hand card_templates_opponent card_templates_bottom; do
+            test -f "$PROJECT_DIR/app/src/main/assets/$folder/大_live_10.png"
+            test -f "$PROJECT_DIR/app/src/main/assets/$folder/小_live_10.png"
+            test "$(find "$PROJECT_DIR/app/src/main/assets/$folder" -maxdepth 1 -name '*.png' | wc -l)" -ge 30
+          done
           test -f "$PROJECT_DIR/app/src/main/assets/bottom_back_template.png"
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
@@ -63,10 +71,10 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" 'output/DouDiZhuCounter-v0.11.94-debug.apk'
+          cp "$APK" 'output/DouDiZhuCounter-v0.12.0-debug.apk'
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.11.94-APK
-          path: output/DouDiZhuCounter-v0.11.94-debug.apk
+          name: 斗地主记牌器-v0.12.0-APK
+          path: output/DouDiZhuCounter-v0.12.0-debug.apk
           if-no-files-found: error
