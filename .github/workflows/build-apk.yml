@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.92
+name: Build DouDiZhu APK v0.11.93
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.92-*.zip'
+      - 'DouDiZhuCounter-v0.11.93-big-joker-bottom-only-logs.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -16,60 +16,51 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
-
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
+          set +o pipefail
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          set -o pipefail
           sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
-      - name: Extract and verify source
+      - name: Extract project and verify requested changes
         shell: bash
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          zips=(DouDiZhuCounter-v0.11.92-*.zip)
-          if [ "${#zips[@]}" -ne 1 ]; then
-            echo "Expected exactly one v0.11.92 source ZIP in repository root; found ${#zips[@]}"
-            exit 1
-          fi
+          ZIP='DouDiZhuCounter-v0.11.93-big-joker-bottom-only-logs.zip'
+          test -f "$ZIP"
           mkdir -p project
-          unzip -q "${zips[0]}" -d project
+          unzip -q "$ZIP" -d project
           SETTINGS=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
           test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          grep -q 'versionCode = 104' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "0.11.92"' "$PROJECT_DIR/app/build.gradle.kts"
-          CAPTURE="$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          MAIN="$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
-          grep -Fq 'nowMs - lastBottomScanAtUptimeMs >= 2000L' "$CAPTURE"
-          grep -Fq 'detectJokers = true' "$CAPTURE"
-          grep -Fq 'cachedBottomRanks = emptyList()' "$CAPTURE"
-          grep -Fq '底牌已开牌：识别到的点数/花色=' "$CAPTURE"
-          grep -Fq '斗地主记牌器 0.11.92' "$MAIN"
+          grep -q 'versionCode = 103' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "0.11.93"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q '斗地主记牌器 0.11.93' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          test -f "$PROJECT_DIR/app/src/main/assets/card_templates/大_live_08.png"
+          test -f "$PROJECT_DIR/app/src/main/assets/card_templates/大_live_09.png"
+          grep -q 'recordOpenedBottomCards(cachedBottomRanks.zip(cachedBottomSuits))' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          if grep -R -nE 'ownDebugLog|android\.util\.Log\.' "$PROJECT_DIR/app/src/main/java"; then
+            echo 'Unexpected debug logging remains in app source.'
+            exit 1
+          fi
           test -f "$PROJECT_DIR/app/src/main/assets/bottom_back_template.png"
-          test "$(find "$PROJECT_DIR/app/src/main/assets/card_templates" -maxdepth 1 -name '*.png' | wc -l)" -ge 30
-
-      - name: Build debug APK
+      - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
-
-      - name: Verify APK and prepare artifact
+      - name: Verify APK and copy
         shell: bash
         run: |
           set -euo pipefail
@@ -77,12 +68,10 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" output/DouDiZhuCounter-v0.11.92-debug.apk
-
-      - name: Upload APK artifact
+          cp "$APK" 'output/DouDiZhuCounter-v0.11.93-debug.apk'
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DouDiZhuCounter-v0.11.92-APK
-          path: output/DouDiZhuCounter-v0.11.92-debug.apk
+          name: 斗地主记牌器-v0.11.93-APK
+          path: output/DouDiZhuCounter-v0.11.93-debug.apk
           if-no-files-found: error
-          retention-days: 14
