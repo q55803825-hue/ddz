@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.11.79
+name: Build DouDiZhu APK v0.11.80
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.11.79-left-expand-one-card.zip'
+      - 'DouDiZhuCounter-v0.11.80-own-scan-down.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.11.79-left-expand-one-card.zip'
+          ZIP='DouDiZhuCounter-v0.11.80-own-scan-down.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -52,10 +52,10 @@ jobs:
           test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          grep -q 'versionCode = 91' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "0.11.79"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q '斗地主记牌器 0.11.79' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
-          grep -Fq 'val ownZone = crop(full, 0.195f, 0.6322581f, 0.878f, ownBottom)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q 'versionCode = 92' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "0.11.80"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q '斗地主记牌器 0.11.80' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          grep -Fq 'val ownZone = crop(full, 0.195f, 0.6472581f, 0.878f, ownBottom)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -Fq 'val left = (full.width * 0.195f).toInt()' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -Fq 'fun ownHandScanBottomFraction(source: Bitmap): Float' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           test "$(find "$PROJECT_DIR/app/src/main/assets/card_templates" -maxdepth 1 -name '*.png' | wc -l)" -ge 30
@@ -80,11 +80,11 @@ jobs:
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$BUILD_TOOLS/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" 'output/DouDiZhuCounter-v0.11.79-debug.apk'
+          cp "$APK" 'output/DouDiZhuCounter-v0.11.80-debug.apk'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.11.79-APK
-          path: output/DouDiZhuCounter-v0.11.79-debug.apk
+          name: 斗地主记牌器-v0.11.80-APK
+          path: output/DouDiZhuCounter-v0.11.80-debug.apk
           if-no-files-found: error
