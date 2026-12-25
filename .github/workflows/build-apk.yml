@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.12.7
+name: Build DouDiZhu APK v0.12.8
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.12.7-upper-lower-joker-color.zip'
+      - 'DouDiZhuCounter-v0.12.8-upper-lower-joker-color.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.12.7-upper-lower-joker-color.zip'
+          ZIP='DouDiZhuCounter-v0.12.8-upper-lower-joker-color.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
@@ -47,14 +47,13 @@ jobs:
           test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          grep -q 'versionCode = 114' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "0.12.7"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 115' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "0.12.8"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'detectJokers = true' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -q 'redRatio >= 0.20f' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
-          grep -q '"upper" to upperNow' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -q '"lower" to lowerNow' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          test -f "$PROJECT_DIR/app/src/main/assets/card_templates/大_live_01.png"
-          test -f "$PROJECT_DIR/app/src/main/assets/card_templates/小_live_01.png"
+          grep -q 'opponents = mapOf("upper" to upperNow, "lower" to lowerNow)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q 'opponentSuits = mapOf("upper" to upperSuits, "lower" to lowerSuits)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          test "$(find "$PROJECT_DIR/app/src/main/assets/card_templates" -maxdepth 1 -name "*_live_01.png" | wc -l)" -ge 2
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
       - name: Verify APK and copy
@@ -65,10 +64,10 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" 'output/DouDiZhuCounter-v0.12.7-debug.apk'
+          cp "$APK" 'output/DouDiZhuCounter-v0.12.8-debug.apk'
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.7-APK
-          path: output/DouDiZhuCounter-v0.12.7-debug.apk
+          name: 斗地主记牌器-v0.12.8-APK
+          path: output/DouDiZhuCounter-v0.12.8-debug.apk
           if-no-files-found: error
