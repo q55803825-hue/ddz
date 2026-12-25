@@ -1,10 +1,10 @@
-name: Build DouDiZhu APK v0.12.0
+name: Build DouDiZhu APK v0.12.1
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'DouDiZhuCounter-v0.12.0-source.zip'
+      - 'DouDiZhuCounter-v0.12.1-bottom-suit-templates.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -16,13 +16,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup Java
+
+      - name: Setup Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
+
       - name: Install Android SDK packages
         shell: bash
         run: |
@@ -31,39 +34,46 @@ jobs:
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           set -o pipefail
           sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Extract project and verify version, scan zones and templates
+
+      - name: Extract and verify source
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='DouDiZhuCounter-v0.12.0-source.zip'
+          ZIP='DouDiZhuCounter-v0.12.1-bottom-suit-templates.zip'
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
-          SETTINGS=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          SETTINGS=$(find project -type f -name settings.gradle.kts -print -quit)
           test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          grep -q 'versionCode = 107' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionName = "0.12.0"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q '斗地主记牌器 0.12.0' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
-          grep -q 'crop(full, 0.193f, 0.6322581f, 1.0f, ownBottom)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -q 'crop(full, 0.193f, 0.245f, 0.5f, 0.445f)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -q 'crop(full, 0.5f, 0.245f, 0.724f, 0.445f)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -q 'detectJokers = true' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          ! grep -q 'jokerZone\|jokerWidth' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          for folder in card_templates_hand card_templates_opponent card_templates_bottom; do
-            test -f "$PROJECT_DIR/app/src/main/assets/$folder/大_live_10.png"
-            test -f "$PROJECT_DIR/app/src/main/assets/$folder/小_live_10.png"
-            test "$(find "$PROJECT_DIR/app/src/main/assets/$folder" -maxdepth 1 -name '*.png' | wc -l)" -ge 30
-          done
+          APP_BUILD="$PROJECT_DIR/app/build.gradle.kts"
+          CAPTURE="$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          MAIN="$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          test "$(grep -c 'versionCode = 108' "$APP_BUILD")" -eq 1
+          grep -Fq 'versionName = "0.12.1"' "$APP_BUILD"
+          grep -Fq '斗地主记牌器 0.12.1' "$MAIN"
+          grep -Fq 'bottomCardMatcher.recognizeDetailed(indexCrop)' "$CAPTURE"
+          grep -Fq 'crop(full, 0.205f, 0.6322581f, 1.0f, ownBottom)' "$CAPTURE"
+          grep -Fq '"upper" to crop(full, 0.205f, 0.245f, 0.500f, 0.445f)' "$CAPTURE"
+          grep -Fq '"lower" to crop(full, 0.500f, 0.245f, 0.730f, 0.445f)' "$CAPTURE"
+          grep -Fq 'detectJokers = true' "$CAPTURE"
+          ! grep -Fq 'jokerZone' "$CAPTURE"
+          grep -Fq 'nowMs - lastBottomScanAtUptimeMs >= 1000L' "$CAPTURE"
+          grep -Fq '底牌扫描：状态=正面；三张识别成功' "$CAPTURE"
+          grep -Fq '底牌扫描：状态=正面但未完整匹配' "$CAPTURE"
+          test "$(find "$PROJECT_DIR/app/src/main/assets/bottom_card_templates" -maxdepth 1 -name '*.png' | wc -l)" -ge 50
           test -f "$PROJECT_DIR/app/src/main/assets/bottom_back_template.png"
-      - name: Build APK
+
+      - name: Build debug APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
-      - name: Verify APK and copy
+
+      - name: Verify APK and prepare artifact
         shell: bash
         run: |
           set -euo pipefail
@@ -71,10 +81,12 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" 'output/DouDiZhuCounter-v0.12.0-debug.apk'
-      - name: Upload APK
+          cp "$APK" 'output/DouDiZhuCounter-v0.12.1-debug.apk'
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.0-APK
-          path: output/DouDiZhuCounter-v0.12.0-debug.apk
+          name: 斗地主记牌器-v0.12.1-APK
+          path: output/DouDiZhuCounter-v0.12.1-debug.apk
           if-no-files-found: error
+          retention-days: 14
