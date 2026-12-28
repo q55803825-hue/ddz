@@ -1,15 +1,24 @@
 name: Build DouDiZhu APK v0.12.39
 on:
+  workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
     paths:
       - '.github/workflows/build-apk-v0.12.39.yml'
-  workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm workflow parser and runner
+        run: |
+          echo 'v0.12.39 workflow parsed and runner started'
+          echo "Commit: $GITHUB_SHA"
   build:
+    needs: preflight
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-java@v4
@@ -54,8 +63,8 @@ jobs:
           cap = root / 'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
           s = cap.read_text()
           # Remove opponent Joker diagnostic state and helper.
-          s = re.sub(r'(?m)^.*lastUpperJokerDiagnostic.*\\n', '', s)
-          s = re.sub(r'(?m)^.*lastLowerJokerDiagnostic.*\\n', '', s)
+          s = re.sub(r'(?m)^.*lastUpperJokerDiagnostic.*\n', '', s)
+          s = re.sub(r'(?m)^.*lastLowerJokerDiagnostic.*\n', '', s)
           a = s.find('    private val lastInAppJokerLogs = mutableMapOf<String, String>()')
           if a >= 0:
               b = s.find('    override fun onCreate()', a)
