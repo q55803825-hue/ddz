@@ -90,7 +90,7 @@ jobs:
             if f.exists():
               lines=f.read_text().splitlines()
               if rel.endswith('CaptureService.kt'):
-                keys=('recognizeJokers','upperNow','lowerNow','recognizeSuits','refreshOverlay','remaining.getOrElse')
+                keys=('recognizeJokers','upperNow','lowerNow','recognizeSuits','refreshOverlay','remaining.getOrElse','cardPanelParams','cardPanel =','addView(row','alignCardPanelToHistoryTop','updateRecognizedCards','counter.addPlayed','makeRemaining','cardPanel = LinearLayout')
                 indexes=[i for i,line in enumerate(lines) if any(k in line for k in keys)]
                 shown=set()
                 for i in indexes:
