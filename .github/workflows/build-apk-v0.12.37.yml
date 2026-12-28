@@ -298,7 +298,7 @@ jobs:
               indent+'(row.getChildAt(1) as? TextView)?.setTextColor(tint)'
           ]
           source_lines[count_index:count_index+2]=panel_lines
-          s='\\n'.join(source_lines)+'\\n'
+          s=chr(10).join(source_lines)+chr(10)
 
           # Replace alignment method by locating its declaration and next method, independent of whitespace.
           align_start=s.find('    private fun alignCardPanelToHistoryTop() {')
@@ -338,10 +338,10 @@ jobs:
           APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p output
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/apk-badging.txt
           grep -q "versionName='0.12.37'" output/apk-badging.txt
           grep -q "versionCode='144'" output/apk-badging.txt
-          mkdir -p output
           cp "$APK" output/DouDiZhuCounter-v0.12.37-debug.apk
           cd "$PROJECT_DIR/.."
           zip -qr "$GITHUB_WORKSPACE/output/DouDiZhuCounter-v0.12.37-source.zip" "$(basename "$PROJECT_DIR")"
