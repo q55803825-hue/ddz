@@ -208,7 +208,7 @@ jobs:
               private var lastLowerJokerDiagnosticAt = 0L''',1)
           s=s.replace('imageRecognizer.recognizeJokers(upperJokerZone, true).take(2)', 'imageRecognizer.recognizeJokers(upperJokerZone, true, "JOKER_UPPER_SMALL").take(2)',1)
           s=s.replace('imageRecognizer.recognizeJokers(lowerJokerZone, true).take(2)', 'imageRecognizer.recognizeJokers(lowerJokerZone, true, "JOKER_LOWER_COLOR").take(2)',1)
-          upper_line='''                      val upperNow = upperJokers.map { it.second } + upperOrdinary'''
+          upper_line='''            val upperNow = upperJokers.map { it.second } + upperOrdinary'''
           upper_log='''                      val upperNow = upperJokers.map { it.second } + upperOrdinary
                       val upperJokerState = upperJokers.joinToString(";") { "${it.second}@${it.first.left},${it.first.top},${it.first.right},${it.first.bottom}" }
                       if (upperJokerState.isNotEmpty() && upperJokerState != lastUpperJokerDiagnostic) {
@@ -217,7 +217,7 @@ jobs:
                       }'''
           if upper_line not in s: raise RuntimeError('Upper result insertion point not found')
           s=s.replace(upper_line,upper_log,1)
-          lower_line='''                      val lowerNow = lowerJokers.map { it.second } + lowerOrdinary'''
+          lower_line='''            val lowerNow = lowerJokers.map { it.second } + lowerOrdinary'''
           lower_log='''                      val lowerNow = lowerJokers.map { it.second } + lowerOrdinary
                       val lowerJokerState = lowerJokers.joinToString(";") { "${it.second}@${it.first.left},${it.first.top},${it.first.right},${it.first.bottom}" }
                       val lowerDiagNow = android.os.SystemClock.uptimeMillis()
