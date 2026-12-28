@@ -268,49 +268,27 @@ jobs:
                       alpha = 0.80f''')
           # Keep the panel on the far right; align its bottom edge with the history bar top.
           s=s.replace('alpha = 0.76f','alpha = 0.80f')
+          # Update remaining counts and highlight unseen Jokers/bombs.
           old='''            val count = state.remaining.getOrElse(i) { 0 }
-                      (row.getChildAt(1) as? TextView)?.text = count.toString()'''
+            (row.getChildAt(1) as? TextView)?.text = count.toString()'''
           new='''            val count = state.remaining.getOrElse(i) { 0 }
-                      (row.getChildAt(1) as? TextView)?.text = count.toString()
-                      val rank = (row.getChildAt(0) as? TextView)?.text?.toString().orEmpty()
-                      val jokerRows = (0 until rows.childCount).mapNotNull { index -> rows.getChildAt(index) as? LinearLayout }
-                          .filter { (it.getChildAt(0) as? TextView)?.text?.toString() in listOf("大", "小") }
-                      val bothJokersUnseen = jokerRows.size == 2 && jokerRows.all { (it.getChildAt(1) as? TextView)?.text?.toString() == "1" }
-                      val highlight = count == 4 || (rank in listOf("大", "小") && bothJokersUnseen)
-                      val tint = if (highlight) 0xFF39FF14.toInt() else Color.WHITE
-                      (row.getChildAt(0) as? TextView)?.setTextColor(tint)
-                      (row.getChildAt(1) as? TextView)?.setTextColor(tint)'''
+            (row.getChildAt(1) as? TextView)?.text = count.toString()
+            val rank = (row.getChildAt(0) as? TextView)?.text?.toString().orEmpty()
+            val jokerRows = (0 until rows.childCount).mapNotNull { index -> rows.getChildAt(index) as? LinearLayout }
+                .filter { (it.getChildAt(0) as? TextView)?.text?.toString() in listOf("大", "小") }
+            val bothJokersUnseen = jokerRows.size == 2 && jokerRows.all { (it.getChildAt(1) as? TextView)?.text?.toString() == "1" }
+            val highlight = count == 4 || (rank in listOf("大", "小") && bothJokersUnseen)
+            val tint = if (highlight) 0xFF39FF14.toInt() else Color.WHITE
+            (row.getChildAt(0) as? TextView)?.setTextColor(tint)
+            (row.getChildAt(1) as? TextView)?.setTextColor(tint)'''
           if old not in s:
             raise RuntimeError('Could not find remaining-count refresh block')
           s=s.replace(old,new)
-          # Keep the panel at the far right and align its bottom with the history bar top.
-          # Resize the top-anchored right panel so its lower edge meets the history bar top.
-          old_align='''    private fun alignCardPanelToHistoryTop() {
-                  val bar = historyBar ?: return
-                  val panel = cardPanel ?: return
-                  val params = cardPanelParams ?: return
-                  val manager = windowManager ?: return
-                  val density = resources.displayMetrics.density
-                  fun dp(v: Int) = (v * density).toInt()
-                  // Both overlays are separate windows. Their local heights alone are not
-                  // enough to align them reliably on devices with display cutouts/insets.
-                  // Read the history bar's actual on-screen top edge, then place the bottom
-                  // of the vertical remaining-count panel at that exact screen coordinate.
-                  val location = IntArray(2)
-                  bar.getLocationOnScreen(location)
-                  val screenHeight = android.graphics.Point().also { point ->
-                      @Suppress("DEPRECATION")
-                      manager.defaultDisplay.getRealSize(point)
-                  }.y
-                  // Exact edge-to-edge alignment: the bottom edge of the vertical
-                  // remaining-count panel meets the top edge of the history bar.
-                  // No extra offset or gap is applied.
-                  val targetY = (screenHeight - location[1]).coerceAtLeast(0)
-                  if (params.y != targetY) {
-                      params.y = targetY
-                      try { manager.updateViewLayout(panel, params) } catch (_: Exception) {}
-                  }
-              }'''
+          # Replace alignment method by locating its declaration and next method, independent of whitespace.
+          align_start=s.find('    private fun alignCardPanelToHistoryTop() {')
+          if align_start < 0: raise RuntimeError('Could not find card panel alignment function')
+          align_end=s.find('    private fun ', align_start + 10)
+          if align_end < 0: raise RuntimeError('Could not find method after card panel alignment function')
           new_align='''    private fun alignCardPanelToHistoryTop() {
                   val bar = historyBar ?: return
                   val panel = cardPanel ?: return
@@ -318,37 +296,20 @@ jobs:
                   val manager = windowManager ?: return
                   val density = resources.displayMetrics.density
                   fun dp(v: Int) = (v * density).toInt()
-                  // The panel is anchored at the physical top edge (TOP | RIGHT).
-                  // Resize it to the history bar's actual top coordinate so the two
-                  // edges meet exactly, with no gap and no bottom anchoring offset.
                   val barLocation = IntArray(2)
                   val panelLocation = IntArray(2)
                   bar.getLocationOnScreen(barLocation)
                   panel.getLocationOnScreen(panelLocation)
-                  // Use the two views' measured physical screen coordinates. This
-                  // compensates for status/navigation bars, cutouts and overlay insets.
                   val targetHeight = (barLocation[1] - panelLocation[1]).coerceAtLeast(dp(1))
                   if (params.height != targetHeight || params.y != 0) {
                       params.height = targetHeight
                       params.y = 0
-                      try {
-                          manager.updateViewLayout(panel, params)
-                          panel.post { 
-                              val verifyBar = IntArray(2)
-                              val verifyPanel = IntArray(2)
-                              bar.getLocationOnScreen(verifyBar)
-                              panel.getLocationOnScreen(verifyPanel)
-                              val corrected = (verifyBar[1] - verifyPanel[1]).coerceAtLeast(dp(1))
-                              if (params.height != corrected) {
-                                  params.height = corrected
-                                  try { manager.updateViewLayout(panel, params) } catch (_: Exception) {}
-                              }
-                          }
-                      } catch (_: Exception) {}
+                      try { manager.updateViewLayout(panel, params) } catch (_: Exception) {}
                   }
-              }'''
-          if old_align not in s: raise RuntimeError('Could not find existing card panel alignment function')
-          s=s.replace(old_align,new_align)
+              }
+
+'''
+          s=s[:align_start]+new_align+s[align_end:]
           p.write_text(s)
           print('Prepared v0.12.37 with 0.11.94 baseline overlay opacity restored.')
           PY
