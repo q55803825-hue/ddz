@@ -1,4 +1,4 @@
-name: Build DouDiZhu APK v0.12.29
+name: Build DouDiZhu APK v0.12.30
 
 on:
   workflow_dispatch:
@@ -37,7 +37,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: q55803825-hue/ddz
           run-id: 52222047340
-      - name: Prepare 0.11.94 opponent recognition, new two-column joker samples and v0.12.29 panel
+      - name: Prepare 0.11.94 opponent recognition, new two-column joker samples and v0.12.30 panel
         shell: bash
         run: |
           set -euo pipefail
@@ -65,7 +65,7 @@ jobs:
           gradle=root/'app/build.gradle.kts'
           t=gradle.read_text()
           assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
-          gradle.write_text(t.replace('versionCode = 106','versionCode = 136').replace('versionName = "0.11.94"','versionName = "0.12.29"'))
+          gradle.write_text(t.replace('versionCode = 106','versionCode = 137').replace('versionName = "0.11.94"','versionName = "0.12.30"'))
 
           # Restore the already-cropped six-session joker templates from the successful v0.12.10 APK artifact.
           import zipfile
@@ -168,9 +168,29 @@ jobs:
           if old_sig not in rs: raise RuntimeError('recognizeJokers declaration not found')
           rs=rs.replace(old_sig,new_sig,1)
           old_groups='val groups = findJokerGroups(extractComponents(source, source.height), source.height)'
-          new_groups='val detectedGroups = findJokerGroups(extractComponents(source, source.height), source.height)\n        val groups = if (requireStackedLetters) detectedGroups.filter { it.size >= 4 }.sortedBy { group -> group.minOf { it.rect.left } } else detectedGroups'
+          new_groups='val detectedGroups = findJokerGroups(extractComponents(source, source.height), source.height)\n        val groups = detectedGroups.sortedBy { group -> group.minOf { it.rect.left } }'
           if old_groups not in rs: raise RuntimeError('recognizeJokers group detection not found')
           rs=rs.replace(old_groups,new_groups,1)
+          # Use component-only ink color ratio. Do not count pixels from the card face,
+          # adjacent cards or UI around the detected vertical JOKER letter column.
+          import re
+          color_pattern = r'            // Use the original screenshot colours for joker classification\..*?            val redRatio = if \(totalInk == 0\) 0f else redInk.toFloat\(\) / totalInk'
+          color_replacement = '''            // Classify using only the detected vertical letter components.
+                      // The component mask excludes the white card face and surrounding UI.
+                      val redInk = group.sumOf { it.red }
+                      val totalInk = group.sumOf { it.ink }
+                      val redRatio = if (totalInk == 0) 0f else redInk.toFloat() / totalInk'''
+          rs, color_count = re.subn(color_pattern, color_replacement, rs, count=1, flags=re.S)
+          if color_count != 1: raise RuntimeError('Could not replace joker component color classifier')
+          old_rank='''            val rank = when {
+                              redRatio >= 0.18f -> "大"
+                              redRatio <= 0.08f && totalInk > 0 -> "小"
+                              else -> template
+                          }'''
+          new_rank='''            // Colored/red vertical letters are Big Joker; grayscale/black letters are Small Joker.
+                          val rank = if (totalInk > 0 && redRatio >= 0.12f) "大" else if (totalInk > 0) "小" else template'''
+          if old_rank not in rs: raise RuntimeError('Could not replace joker color decision')
+          rs=rs.replace(old_rank,new_rank,1)
           needle='redRatio >= 0.18f -> "大"'
           if needle not in rs: raise RuntimeError('joker colour classification line not found')
           rs=rs.replace(needle, 'redRatio >= 0.18f -> "大"', 1)
@@ -277,7 +297,7 @@ jobs:
           if old_align not in s: raise RuntimeError('Could not find existing card panel alignment function')
           s=s.replace(old_align,new_align)
           p.write_text(s)
-          print('Prepared v0.12.29 with 0.11.94 baseline overlay opacity restored.')
+          print('Prepared v0.12.30 with 0.11.94 baseline overlay opacity restored.')
           PY
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
@@ -289,9 +309,9 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" output/DouDiZhuCounter-v0.12.29-debug.apk
+          cp "$APK" output/DouDiZhuCounter-v0.12.30-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.29-APK
-          path: output/DouDiZhuCounter-v0.12.29-debug.apk
+          name: 斗地主记牌器-v0.12.30-APK
+          path: output/DouDiZhuCounter-v0.12.30-debug.apk
           if-no-files-found: error
