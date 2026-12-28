@@ -244,7 +244,7 @@ jobs:
                       .sortedBy { group -> group.minOf { it.rect.left } }
               }
 
-'''
+          '''
           marker='    fun recognizeSuits(source: Bitmap): List<String> {'
           if marker not in rs: raise RuntimeError('recognizeSuits insertion point not found')
           rs=rs.replace(marker,helper+marker,1)
