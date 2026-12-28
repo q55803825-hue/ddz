@@ -183,11 +183,11 @@ jobs:
           rs, color_count = re.subn(color_pattern, color_replacement, rs, count=1, flags=re.S)
           if color_count != 1: raise RuntimeError('Could not replace joker component color classifier')
           rank_pattern = r'            val rank = when \{\s*redRatio >= 0\.18f -> "大"\s*redRatio <= 0\.08f && totalInk > 0 -> "小"\s*else -> template\s*\}'
-          rank_replacement = '            val rank = if (totalInk > 0 && redRatio >= 0.12f) "大" else if (totalInk > 0) "小" else template'
+          rank_replacement = '            val rank = if (totalInk > 0 && redRatio >= 0.35f) "大" else if (totalInk > 0) "小" else template'
           rs, rank_count = re.subn(rank_pattern, rank_replacement, rs, count=1)
           if rank_count != 1: raise RuntimeError('Could not replace joker color decision')
           recognizer.write_text(rs)
-          print('Opponent joker scan restores the original 0.12.27 vertical grouping, sorts paired joker columns left-to-right, and classifies each by the printed letter colour; own-hand defaults remain unchanged.')
+          print('Opponent joker scan accepts both connected vertical glyphs and stacked letter groups, sorts paired joker columns left-to-right, and uses a stricter red-ink threshold for Big Joker; own-hand defaults remain unchanged.')
 
           # Remaining-card panel: equal-width cells, right edge, small top/right/bottom insets.
           s=s.replace('setPadding(dp(5), dp(5), dp(5), dp(5))','setPadding(dp(4), dp(4), dp(4), dp(4))',1)
