@@ -158,7 +158,7 @@ jobs:
                           .filter { (it.getChildAt(0) as? TextView)?.text?.toString() in listOf("大", "小") }
                       val bothJokersUnseen = jokerRows.size == 2 && jokerRows.all { (it.getChildAt(1) as? TextView)?.text?.toString() == "1" }
                       val highlight = count == 4 || (rank in listOf("大", "小") && bothJokersUnseen)
-                      val tint = if (highlight) Color.WHITE else 0xFFAAAAAA.toInt()
+                      val tint = if (highlight) 0xFFA5D6A7.toInt() else 0xFFAAAAAA.toInt()
                       (row.getChildAt(0) as? TextView)?.setTextColor(tint)
                       (row.getChildAt(1) as? TextView)?.setTextColor(tint)'''
           if old not in s:
