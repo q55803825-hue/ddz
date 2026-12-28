@@ -229,7 +229,7 @@ jobs:
           main=root/'app/src/main/java/com/example/doudizhucounter/MainActivity.kt'
           import re
           mt=main.read_text()
-          mt=re.sub(r'0\\.11\\.94|0\\.12\\.29', '0.12.32', mt)
+          mt=mt.replace('0.11.94', '0.12.32').replace('0.12.29', '0.12.32')
           main.write_text(mt)
           if '0.11.94' in main.read_text() or '0.12.29' in main.read_text():
               raise RuntimeError('Stale app version label remains in MainActivity.kt')
