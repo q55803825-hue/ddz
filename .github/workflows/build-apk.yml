@@ -16,16 +16,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
-
       - name: Install Android SDK packages
         shell: bash
         run: |
@@ -34,12 +31,10 @@ jobs:
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           set -o pipefail
           sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Extract and verify source
         shell: bash
         run: |
@@ -48,7 +43,7 @@ jobs:
           test -f "$ZIP"
           mkdir -p project
           unzip -q "$ZIP" -d project
-          SETTINGS=$(find project -type f \\( -name settings.gradle.kts -o -name settings.gradle \\) -print -quit)
+          SETTINGS=$(find project -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)
           test -n "$SETTINGS"
           PROJECT_DIR=$(dirname "$SETTINGS")
           test -f "$PROJECT_DIR/app/build.gradle.kts"
@@ -58,10 +53,8 @@ jobs:
           test "$(find "$APP/src/main/assets/card_templates" -maxdepth 1 -name '*.png' | wc -l)" -ge 100
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Verified project at $PROJECT_DIR"
-
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
-
       - name: Verify APK version and signature
         shell: bash
         run: |
@@ -76,7 +69,6 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p release
           cp "$APK" 'release/斗地主记牌器-v0.12.31-已签名.apk'
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
