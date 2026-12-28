@@ -566,7 +566,7 @@ jobs:
                   val stamp = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
                   val old = prefs.getString("lines", "") ?: ""
                   val lines = (old.lines().filter { it.isNotBlank() } + stamp + "  " + message).takeLast(120)
-                  prefs.edit().putString("lines", lines.joinToString("\\\\n")).apply()
+                  prefs.edit().putString("lines", lines.joinToString("\\n")).apply()
               }
 
           '''
