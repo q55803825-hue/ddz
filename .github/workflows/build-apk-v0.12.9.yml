@@ -1,4 +1,4 @@
-name: Build DouDiZhu APK v0.12.19
+name: Build DouDiZhu APK v0.12.20
 
 on:
   workflow_dispatch:
@@ -28,7 +28,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare baseline, strict opponent joker scan and v0.12.19 restored baseline opacity
+      - name: Prepare baseline, strict opponent joker scan and v0.12.20 restored baseline opacity
         shell: bash
         run: |
           set -euo pipefail
@@ -56,7 +56,7 @@ jobs:
           gradle=root/'app/build.gradle.kts'
           t=gradle.read_text()
           assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
-          gradle.write_text(t.replace('versionCode = 106','versionCode = 126').replace('versionName = "0.11.94"','versionName = "0.12.19"'))
+          gradle.write_text(t.replace('versionCode = 106','versionCode = 127').replace('versionName = "0.11.94"','versionName = "0.12.20"'))
 
           # These are crops of ONLY the vertical JOKER letters, not the illustration.
           samples=[
@@ -159,11 +159,11 @@ jobs:
           # Remaining-card panel: equal-width cells, right edge, small top/right/bottom insets.
           s=s.replace('setPadding(dp(5), dp(5), dp(5), dp(5))','setPadding(dp(4), dp(4), dp(4), dp(4))',1)
           s=s.replace('setBackgroundColor(0xB0080808.toInt())','setBackgroundColor(0xB0080808.toInt())')
-          s=s.replace('text = rank; textSize = 15f;','text = rank; textSize = 17f;')
-          s=s.replace('text = "4"; textSize = 15f;','text = "4"; textSize = 17f;')
-          s=s.replace('row.addView(rankView, LinearLayout.LayoutParams(dp(25), dp(19)))','row.addView(rankView, LinearLayout.LayoutParams(0, dp(22), 1f))')
-          s=s.replace('row.addView(countView, LinearLayout.LayoutParams(dp(22), dp(19)))','row.addView(countView, LinearLayout.LayoutParams(0, dp(22), 1f))')
-          s=s.replace('cardPanel?.addView(row)','cardPanel?.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(22)))',1)
+          s=s.replace('text = rank; textSize = 15f;','text = rank; textSize = if (resources.configuration.orientation == 2) 15f else 17f;')
+          s=s.replace('text = "4"; textSize = 15f;','text = "4"; textSize = if (resources.configuration.orientation == 2) 15f else 17f;')
+          s=s.replace('row.addView(rankView, LinearLayout.LayoutParams(dp(25), dp(19)))','row.addView(rankView, LinearLayout.LayoutParams(0, if (resources.configuration.orientation == 2) dp(18) else dp(22), 1f))')
+          s=s.replace('row.addView(countView, LinearLayout.LayoutParams(dp(22), dp(19)))','row.addView(countView, LinearLayout.LayoutParams(0, if (resources.configuration.orientation == 2) dp(18) else dp(22), 1f))')
+          s=s.replace('cardPanel?.addView(row)','cardPanel?.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, if (resources.configuration.orientation == 2) dp(18) else dp(22)))',1)
           s=s.replace('WindowManager.LayoutParams(dp(60), WindowManager.LayoutParams.WRAP_CONTENT,','WindowManager.LayoutParams(dp(76), WindowManager.LayoutParams.WRAP_CONTENT,')
           s=s.replace('''            gravity = Gravity.BOTTOM or Gravity.LEFT
                       x = dp(2)
@@ -195,7 +195,7 @@ jobs:
           if align_old not in s: raise RuntimeError('Could not find history refresh insertion point')
           s=s.replace(align_old,align_new)
           p.write_text(s)
-          print('Prepared v0.12.19 with 0.11.94 baseline overlay opacity restored.')
+          print('Prepared v0.12.20 with 0.11.94 baseline overlay opacity restored.')
           PY
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
@@ -207,9 +207,9 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" output/DouDiZhuCounter-v0.12.19-debug.apk
+          cp "$APK" output/DouDiZhuCounter-v0.12.20-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.19-APK
-          path: output/DouDiZhuCounter-v0.12.19-debug.apk
+          name: 斗地主记牌器-v0.12.20-APK
+          path: output/DouDiZhuCounter-v0.12.20-debug.apk
           if-no-files-found: error
