@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -29,6 +30,8 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Prepare baseline, strict opponent joker scan and v0.12.25 evenly spaced panel
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -58,37 +61,22 @@ jobs:
           assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
           gradle.write_text(t.replace('versionCode = 106','versionCode = 132').replace('versionName = "0.11.94"','versionName = "0.12.25"'))
 
-          # These are crops of ONLY the vertical JOKER letters, not the illustration.
-          samples=[
-            ('Screenshot_20261225_151034_www.yifuzhiming126.cn.jpg', (472,246,505,375), '大','s1_big'),
-            ('Screenshot_20261225_151034_www.yifuzhiming126.cn.jpg', (505,246,538,375), '小','s1_small'),
-            ('Screenshot_20261225_160531_www.yifuzhiming126.cn.jpg', (472,246,505,375), '小','s2_small'),
-            ('Screenshot_20261224_150417_www.yifuzhiming126.cn.jpg', (1297,246,1330,375), '大','s3_big'),
-            ('Screenshot_20261224_150417_www.yifuzhiming126.cn.jpg', (1330,246,1364,375), '小','s3_small'),
-            ('Screenshot_20261225_221519_www.yifuzhiming126.cn.jpg', (1333,246,1366,375), '小','s4_small'),
-            ('Screenshot_20261225_221543_www.yifuzhiming126.cn.jpg', (1333,246,1366,375), '大','s5_big'),
-            ('Screenshot_20261225_221958_www.yifuzhiming126.cn.jpg', (472,246,505,375), '大','s6_big'),
-          ]
-          asset=root/'app/src/main/assets/card_templates'
-          for filename,box,rank,name in samples:
-            url='https://raw.githubusercontent.com/q55803825-hue/ddz/main/'+filename
-            for attempt in range(6):
-              try:
-                with urllib.request.urlopen(url,timeout=60) as response:
-                  import io
-                  data=response.read()
-                break
-              except Exception as exc:
-                if attempt == 5: raise
-                print(f'Download retry {attempt+1}/5 for {filename}: {exc}')
-                time.sleep(3 * (attempt + 1))
-            im=Image.open(io.BytesIO(data)).convert('RGB')
-            if im.width < box[2] or im.height < box[3]:
-              raise RuntimeError(f'Unexpected screenshot dimensions for {filename}: {im.size}')
-            crop=im.crop(box)
-            crop.save(asset/f'{rank}_{name}.png')
-            print(f'Template {name}: {crop.size}')
-          
+          # Restore the already-cropped six-session joker templates from the successful v0.12.10 APK artifact.
+          import base64, io, json, zipfile
+          from urllib.request import Request, urlopen
+          artifact_url='https://api.github.com/repos/q55803825-hue/ddz/actions/artifacts/18020263047/zip'
+          req=Request(artifact_url,headers={'Authorization':'Bearer '+__import__('os').environ['GITHUB_TOKEN'],'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+          with urlopen(req,timeout=120) as response: artifact_data=response.read()
+          artifact_zip=zipfile.ZipFile(io.BytesIO(artifact_data))
+          apk_name=next(n for n in artifact_zip.namelist() if n.endswith('.apk'))
+          apk_data=artifact_zip.read(apk_name)
+          apk=zipfile.ZipFile(io.BytesIO(apk_data))
+          template_names=['大_s1_big.png','小_s1_small.png','小_s2_small.png','大_s3_big.png','小_s3_small.png','小_s4_small.png','大_s5_big.png','大_s6_big.png']
+          for name in template_names:
+            data=apk.read('assets/card_templates/'+name)
+            (root/'app/src/main/assets/card_templates'/name).write_bytes(data)
+            print(f'Restored saved cropped template {name}: {len(data)} bytes')
+
           # Dump the actual baseline recognizer and matcher declarations for safe integration.
           for rel in (
               'app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt',
