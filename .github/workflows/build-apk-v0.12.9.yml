@@ -183,12 +183,12 @@ jobs:
           rs, color_count = re.subn(color_pattern, color_replacement, rs, count=1, flags=re.S)
           if color_count != 1: raise RuntimeError('Could not replace joker component color classifier')
           old_rank='''            val rank = when {
-                          redRatio >= 0.18f -> "大"
-                          redRatio <= 0.08f && totalInk > 0 -> "小"
-                          else -> template
-                      }'''
+                  redRatio >= 0.18f -> "大"
+                  redRatio <= 0.08f && totalInk > 0 -> "小"
+                  else -> template
+              }'''
           new_rank='''            // Colored/red vertical letters are Big Joker; grayscale/black letters are Small Joker.
-                          val rank = if (totalInk > 0 && redRatio >= 0.12f) "大" else if (totalInk > 0) "小" else template'''
+              val rank = if (totalInk > 0 && redRatio >= 0.12f) "大" else if (totalInk > 0) "小" else template'''
           if old_rank not in rs: raise RuntimeError('Could not replace joker color decision')
           rs=rs.replace(old_rank,new_rank,1)
           recognizer.write_text(rs)
