@@ -41,7 +41,7 @@ jobs:
           python3 - "$PROJECT_DIR" <<'PY'
           from pathlib import Path
           from PIL import Image
-          import urllib.request, sys
+          import urllib.request, sys, time
           root=Path(sys.argv[1])
           gradle=root/'app/build.gradle.kts'
           t=gradle.read_text()
@@ -62,9 +62,17 @@ jobs:
           asset=root/'app/src/main/assets/card_templates'
           for filename,box,rank,name in samples:
             url='https://raw.githubusercontent.com/q55803825-hue/ddz/main/'+filename
-            with urllib.request.urlopen(url,timeout=30) as response:
-              import io
-              im=Image.open(io.BytesIO(response.read())).convert('RGB')
+            for attempt in range(6):
+              try:
+                with urllib.request.urlopen(url,timeout=60) as response:
+                  import io
+                  data=response.read()
+                break
+              except Exception as exc:
+                if attempt == 5: raise
+                print(f'Download retry {attempt+1}/5 for {filename}: {exc}')
+                time.sleep(3 * (attempt + 1))
+            im=Image.open(io.BytesIO(data)).convert('RGB')
             if im.width < box[2] or im.height < box[3]:
               raise RuntimeError(f'Unexpected screenshot dimensions for {filename}: {im.size}')
             crop=im.crop(box)
