@@ -1,4 +1,4 @@
-name: Build DouDiZhu APK v0.12.24
+name: Build DouDiZhu APK v0.12.25
 
 on:
   workflow_dispatch:
@@ -28,7 +28,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare baseline, strict opponent joker scan and v0.12.24 restored baseline opacity
+      - name: Prepare baseline, strict opponent joker scan and v0.12.25 evenly spaced panel
         shell: bash
         run: |
           set -euo pipefail
@@ -56,7 +56,7 @@ jobs:
           gradle=root/'app/build.gradle.kts'
           t=gradle.read_text()
           assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
-          gradle.write_text(t.replace('versionCode = 106','versionCode = 131').replace('versionName = "0.11.94"','versionName = "0.12.24"'))
+          gradle.write_text(t.replace('versionCode = 106','versionCode = 132').replace('versionName = "0.11.94"','versionName = "0.12.25"'))
 
           # These are crops of ONLY the vertical JOKER letters, not the illustration.
           samples=[
@@ -163,7 +163,7 @@ jobs:
           s=s.replace('text = "4"; textSize = 15f;','text = "4"; textSize = 17f; includeFontPadding = false; gravity = Gravity.CENTER;')
           s=s.replace('row.addView(rankView, LinearLayout.LayoutParams(dp(25), dp(19)))','row.addView(rankView, LinearLayout.LayoutParams(0, dp(18), 1f))')
           s=s.replace('row.addView(countView, LinearLayout.LayoutParams(dp(22), dp(19)))','row.addView(countView, LinearLayout.LayoutParams(0, dp(18), 1f))')
-          s=s.replace('cardPanel?.addView(row)','cardPanel?.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(18)))',1)
+          s=s.replace('cardPanel?.addView(row)','cardPanel?.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))',1)
           s=s.replace('WindowManager.LayoutParams(dp(60), WindowManager.LayoutParams.WRAP_CONTENT,','WindowManager.LayoutParams(dp(76), WindowManager.LayoutParams.WRAP_CONTENT,')
           s=s.replace('''            gravity = Gravity.BOTTOM or Gravity.LEFT
                       x = dp(2)
@@ -227,19 +227,36 @@ jobs:
                   // The panel is anchored at the physical top edge (TOP | RIGHT).
                   // Resize it to the history bar's actual top coordinate so the two
                   // edges meet exactly, with no gap and no bottom anchoring offset.
-                  val location = IntArray(2)
-                  bar.getLocationOnScreen(location)
-                  val targetHeight = location[1].coerceAtLeast(dp(1))
+                  val barLocation = IntArray(2)
+                  val panelLocation = IntArray(2)
+                  bar.getLocationOnScreen(barLocation)
+                  panel.getLocationOnScreen(panelLocation)
+                  // Use the two views' measured physical screen coordinates. This
+                  // compensates for status/navigation bars, cutouts and overlay insets.
+                  val targetHeight = (barLocation[1] - panelLocation[1]).coerceAtLeast(dp(1))
                   if (params.height != targetHeight || params.y != 0) {
                       params.height = targetHeight
                       params.y = 0
-                      try { manager.updateViewLayout(panel, params) } catch (_: Exception) {}
+                      try {
+                          manager.updateViewLayout(panel, params)
+                          panel.post { 
+                              val verifyBar = IntArray(2)
+                              val verifyPanel = IntArray(2)
+                              bar.getLocationOnScreen(verifyBar)
+                              panel.getLocationOnScreen(verifyPanel)
+                              val corrected = (verifyBar[1] - verifyPanel[1]).coerceAtLeast(dp(1))
+                              if (params.height != corrected) {
+                                  params.height = corrected
+                                  try { manager.updateViewLayout(panel, params) } catch (_: Exception) {}
+                              }
+                          }
+                      } catch (_: Exception) {}
                   }
               }'''
           if old_align not in s: raise RuntimeError('Could not find existing card panel alignment function')
           s=s.replace(old_align,new_align)
           p.write_text(s)
-          print('Prepared v0.12.24 with 0.11.94 baseline overlay opacity restored.')
+          print('Prepared v0.12.25 with 0.11.94 baseline overlay opacity restored.')
           PY
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
@@ -251,9 +268,9 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" output/DouDiZhuCounter-v0.12.24-debug.apk
+          cp "$APK" output/DouDiZhuCounter-v0.12.25-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.24-APK
-          path: output/DouDiZhuCounter-v0.12.24-debug.apk
+          name: 斗地主记牌器-v0.12.25-APK
+          path: output/DouDiZhuCounter-v0.12.25-debug.apk
           if-no-files-found: error
