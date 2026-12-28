@@ -1,4 +1,4 @@
-name: Build DouDiZhu APK v0.12.13
+name: Build DouDiZhu APK v0.12.14
 
 on:
   workflow_dispatch:
@@ -28,7 +28,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare baseline, six real-game joker templates and v0.12.13 fixes
+      - name: Prepare baseline, strict opponent joker scan and v0.12.14 overlay fixes
         shell: bash
         run: |
           set -euo pipefail
@@ -56,7 +56,7 @@ jobs:
           gradle=root/'app/build.gradle.kts'
           t=gradle.read_text()
           assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
-          gradle.write_text(t.replace('versionCode = 106','versionCode = 120').replace('versionName = "0.11.94"','versionName = "0.12.13"'))
+          gradle.write_text(t.replace('versionCode = 106','versionCode = 121').replace('versionName = "0.11.94"','versionName = "0.12.14"'))
 
           # These are crops of ONLY the vertical JOKER letters, not the illustration.
           samples=[
@@ -121,13 +121,13 @@ jobs:
                       // Scan the vertical JOKER letters separately in the leftmost card strip.
                       val upperJokerWidth = (zones[0].second.width * 0.28f).toInt().coerceAtLeast(1)
                       val upperJokerZone = Bitmap.createBitmap(zones[0].second, 0, 0, upperJokerWidth, zones[0].second.height)
-                      val upperJokers = try { imageRecognizer.recognizeJokers(upperJokerZone).take(2) } finally { upperJokerZone.recycle() }
+                      val upperJokers = try { imageRecognizer.recognizeJokers(upperJokerZone, true).take(2) } finally { upperJokerZone.recycle() }
                       val upperOrdinary = imageRecognizer.recognize(zones[0].second, 0.52f, 0.64f, 0.018f, false, 1.0f, upperJokers.map { it.first })
                       val upperNow = upperJokers.map { it.second } + upperOrdinary
 
                       val lowerJokerWidth = (zones[1].second.width * 0.28f).toInt().coerceAtLeast(1)
                       val lowerJokerZone = Bitmap.createBitmap(zones[1].second, 0, 0, lowerJokerWidth, zones[1].second.height)
-                      val lowerJokers = try { imageRecognizer.recognizeJokers(lowerJokerZone).take(2) } finally { lowerJokerZone.recycle() }
+                      val lowerJokers = try { imageRecognizer.recognizeJokers(lowerJokerZone, true).take(2) } finally { lowerJokerZone.recycle() }
                       val lowerOrdinary = imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, false, 1.0f, lowerJokers.map { it.first })
                       val lowerNow = lowerJokers.map { it.second } + lowerOrdinary'''
           if old not in s:
@@ -138,14 +138,29 @@ jobs:
           p.write_text(s)
           print('Opponent recognition now returns jokers and ordinary ranks in ordered sequence; own-hand block untouched.')
 
+          # Opponent-only strict joker validation: a single tall Q/K/J component is NOT a joker.
+          # Own-hand recognizeJokers(jokerZone) keeps its original default behavior unchanged.
+          recognizer=root/'app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt'
+          rs=recognizer.read_text()
+          old_sig='fun recognizeJokers(source: Bitmap): List<Pair<Rect, String>> {'
+          new_sig='fun recognizeJokers(source: Bitmap, requireStackedLetters: Boolean = false): List<Pair<Rect, String>> {'
+          if old_sig not in rs: raise RuntimeError('recognizeJokers declaration not found')
+          rs=rs.replace(old_sig,new_sig,1)
+          old_groups='val groups = findJokerGroups(extractComponents(source, source.height), source.height)'
+          new_groups='val detectedGroups = findJokerGroups(extractComponents(source, source.height), source.height)\n        val groups = if (requireStackedLetters) detectedGroups.filter { it.size >= 4 } else detectedGroups'
+          if old_groups not in rs: raise RuntimeError('recognizeJokers group detection not found')
+          rs=rs.replace(old_groups,new_groups,1)
+          recognizer.write_text(rs)
+          print('Opponent joker scan now requires at least four stacked glyph pieces; own-hand joker behavior is unchanged.')
+
           # Remaining-card panel: equal-width cells, right edge, small top/right/bottom insets.
           s=s.replace('setPadding(dp(5), dp(5), dp(5), dp(5))','setPadding(dp(4), dp(4), dp(4), dp(8))',1)
           s=s.replace('setBackgroundColor(0xB0080808.toInt())','setBackgroundColor(0xA6080808.toInt())',1)
           s=s.replace('text = rank; textSize = 15f;','text = rank; textSize = 17f;')
           s=s.replace('text = "4"; textSize = 15f;','text = "4"; textSize = 17f;')
-          s=s.replace('row.addView(rankView, LinearLayout.LayoutParams(dp(25), dp(19)))','row.addView(rankView, LinearLayout.LayoutParams(0, dp(22), 1f))')
+          s=s.replace('row.addView(rankView, LinearLayout.LayoutParams(dp(25), dp(19)))','row.addView(rankView, LinearLayout.LayoutParams(0, dp(19), 1f))')
           s=s.replace('row.addView(countView, LinearLayout.LayoutParams(dp(22), dp(19)))','row.addView(countView, LinearLayout.LayoutParams(0, dp(22), 1f))')
-          s=s.replace('cardPanel?.addView(row)','cardPanel?.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(22)))',1)
+          s=s.replace('cardPanel?.addView(row)','cardPanel?.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(19)))',1)
           s=s.replace('WindowManager.LayoutParams(dp(60), WindowManager.LayoutParams.WRAP_CONTENT,','WindowManager.LayoutParams(dp(76), WindowManager.LayoutParams.WRAP_CONTENT,')
           s=s.replace('''            gravity = Gravity.BOTTOM or Gravity.LEFT
                       x = dp(2)
@@ -154,7 +169,7 @@ jobs:
                       x = dp(4)
                       y = 0
                       alpha = 0.82f''')
-          # The panel is bottom-anchored and its bottom edge touches the history bar top.
+          # The panel is bottom-anchored with a small 6dp gap above the history bar.
           old='''            val count = state.remaining.getOrElse(i) { 0 }
                       (row.getChildAt(1) as? TextView)?.text = count.toString()'''
           new='''            val count = state.remaining.getOrElse(i) { 0 }
@@ -176,7 +191,7 @@ jobs:
           if align_old not in s: raise RuntimeError('Could not find history refresh insertion point')
           s=s.replace(align_old,align_new)
           p.write_text(s)
-          print('Prepared v0.12.13 with separate joker scan, unchanged ordinary scan, white remaining text, green bombs/jokers, and touching overlay edges.')
+          print('Prepared v0.12.14 with strict opponent joker detection, unchanged own-hand logic, visible final rank row, and a small gap above history.')
           PY
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
@@ -188,9 +203,9 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" output/DouDiZhuCounter-v0.12.13-debug.apk
+          cp "$APK" output/DouDiZhuCounter-v0.12.14-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.13-APK
+          name: 斗地主记牌器-v0.12.14-APK
           path: output/DouDiZhuCounter-v0.12.13-debug.apk
           if-no-files-found: error
