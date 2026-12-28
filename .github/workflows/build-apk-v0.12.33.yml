@@ -252,7 +252,7 @@ jobs:
           fn_start=rs.index('fun recognizeJokers(source: Bitmap, requireStackedLetters: Boolean = false)')
           fn_end=rs.index('    fun recognizeSuits(source: Bitmap)', fn_start)
           joker_fn=rs[fn_start:fn_end]
-          colour_pattern=r'(?s)            // Use the original screenshot colours for joker classification\\..*?(?=            val redRatio =)'
+          colour_pattern=r'(?s)            // Use the original screenshot colours for joker classification\..*?(?=            val redRatio =)'
           glyph_mask_colour='''            // Count only actual component-mask ink pixels, never the white card background.
                       var redInk = 0
                       var totalInk = 0
@@ -270,7 +270,7 @@ jobs:
                               if (isRedInk) redInk++
                           }
                       }
-'''
+          '''
           joker_fn, colour_count = re.subn(colour_pattern, glyph_mask_colour, joker_fn, count=1)
           if colour_count != 1: raise RuntimeError(f'Expected one joker colour block to replace, got {colour_count}')
           rs = rs[:fn_start] + joker_fn + rs[fn_end:]
