@@ -297,6 +297,13 @@ jobs:
           '''
           joker_fn, colour_count = re.subn(colour_pattern, glyph_mask_colour, joker_fn, count=1)
           if colour_count != 1: raise RuntimeError(f'Expected one joker colour block to replace, got {colour_count}')
+          # Opponent-only: do not let a stale or incorrectly cropped template
+          # override the physical red/black ink on the actual JOKER letters.
+          old_template_branch='templateMatch != null -> templateMatch'
+          new_template_branch='!requireStackedLetters && templateMatch != null -> templateMatch'
+          if old_template_branch not in joker_fn:
+            raise RuntimeError('Expected joker template branch was not found; refusing unsafe colour patch')
+          joker_fn=joker_fn.replace(old_template_branch,new_template_branch,1)
           rs = rs[:fn_start] + joker_fn + rs[fn_end:]
           recognizer.write_text(rs)
           print('Opponent joker columns isolated; color uses glyph-mask ink only; own-hand recognition unchanged.')
@@ -427,11 +434,11 @@ jobs:
           基础：0.12.29（沿用其 0.11.94 主工程、0.12.10 模板资源和 0.12.29 界面配置）
           版本：versionName 0.12.35；versionCode 142
           修改：
-          1. 上下家大小王按独立竖排字母列分组，防止同一张小王被重复计数为王炸。
+          1. 修复大小王样板裁剪坐标按实际截图宽高分别缩放，避免高分辨率截图截错字母列。
           2. 只合并横向字形范围重叠的碎片，避免把相邻大王、小王两列合并。
-          3. 大小王颜色只按字形掩码中的真实墨迹像素判断，避免牌面背景或邻列颜色污染分类。
+          3. 上下家大小王优先按真实字母墨迹红/黑颜色分类，不允许旧模板匹配结果覆盖颜色判断。
           4. 新增 2026-12-29 实战截图中的大王/小王左侧竖排字母样板，仅供上下家识别。
-          5. 自己手牌识别路径、普通牌识别设置和上下家扫描区域保持不变。
+          5. 自己手牌识别路径、普通牌识别阈值、上下家扫描区域保持不变；仅调整上下家王牌分类。
           EOF
       - uses: actions/upload-artifact@v4
         with:
