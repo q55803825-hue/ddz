@@ -45,7 +45,7 @@ jobs:
           root=Path(sys.argv[1])
           gradle=root/'app/build.gradle.kts'
           t=gradle.read_text()
-          assert 'versionCode = 117' in t and 'versionName = "0.12.10"' in t
+          assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
           gradle.write_text(t.replace('versionCode = 106','versionCode = 118').replace('versionName = "0.11.94"','versionName = "0.12.11"'))
 
           # These are crops of ONLY the vertical JOKER letters, not the illustration.
@@ -175,5 +175,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: 斗地主记牌器-v0.12.11-APK
-          path: output/DouDiZhuCounter-v0.12.10-debug.apk
+          path: output/DouDiZhuCounter-v0.12.11-debug.apk
           if-no-files-found: error
