@@ -171,9 +171,8 @@ jobs:
             raise RuntimeError('Could not find remaining-count refresh block')
           s=s.replace(old,new)
           # Re-align after each history refresh so the two overlay edges remain touching.
-          align_old='''        fillHighlighted(lowerHistoryFlow, state.lowerHistory)'''
-          align_new='''        fillHighlighted(lowerHistoryFlow, state.lowerHistory)
-        cardPanel?.post { alignCardPanelToHistoryTop() }'''
+          align_old='fillHighlighted(lowerHistoryFlow, state.lowerHistory)'
+          align_new='fillHighlighted(lowerHistoryFlow, state.lowerHistory)\\n        historyBar?.post { alignCardPanelToHistoryTop() }'
           if align_old not in s: raise RuntimeError('Could not find history refresh insertion point')
           s=s.replace(align_old,align_new)
           p.write_text(s)
