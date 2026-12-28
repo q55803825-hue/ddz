@@ -255,7 +255,7 @@ jobs:
               indent+'} else if (delta.isEmpty()) { previous[side] = now; previousSuits[side] = currentSuits }'
           ]
           source_lines[gate_index:gate_index+3]=new_gate_lines
-          s='\\n'.join(source_lines)+'\\n'
+          s='\n'.join(source_lines)+'\n'
           p.write_text(s)
           print('Added only three Joker diagnostic tags: JOKER_UPPER_SMALL, JOKER_LOWER_BOMB, JOKER_LOWER_COLOR. No ordinary-rank or own-hand diagnostics added.')
 
@@ -317,7 +317,7 @@ jobs:
                   }
               }
 
-'''
+          '''
           s=s[:align_start]+new_align+s[align_end:]
           p.write_text(s)
           print('Prepared v0.12.37 with 0.11.94 baseline overlay opacity restored.')
@@ -339,7 +339,7 @@ jobs:
           cd "$PROJECT_DIR/.."
           zip -qr "$GITHUB_WORKSPACE/output/DouDiZhuCounter-v0.12.37-source.zip" "$(basename "$PROJECT_DIR")"
           cd "$GITHUB_WORKSPACE"
-          printf '%s\\n' '0.12.37: add only three Joker diagnostics; home title/version metadata synchronized; 0.11.94 opponent ordinary recognition and own-hand logic retained.' > output/CHANGELOG-v0.12.37.txt
+          printf '%s\n' '0.12.37: add only three Joker diagnostics; home title/version metadata synchronized; 0.11.94 opponent ordinary recognition and own-hand logic retained.' > output/CHANGELOG-v0.12.37.txt
       - uses: actions/upload-artifact@v4
         with:
           name: 斗地主记牌器-v0.12.37-APK
