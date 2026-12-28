@@ -1,4 +1,4 @@
-name: Build DouDiZhu APK v0.12.25
+name: Build DouDiZhu APK v0.12.26
 
 on:
   workflow_dispatch:
@@ -37,7 +37,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: q55803825-hue/ddz
           run-id: 52222047340
-      - name: Prepare baseline, strict opponent joker scan and v0.12.25 evenly spaced panel
+      - name: Prepare 0.11.94 opponent recognition, new two-column joker samples and v0.12.26 panel
         shell: bash
         run: |
           set -euo pipefail
@@ -65,7 +65,7 @@ jobs:
           gradle=root/'app/build.gradle.kts'
           t=gradle.read_text()
           assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
-          gradle.write_text(t.replace('versionCode = 106','versionCode = 132').replace('versionName = "0.11.94"','versionName = "0.12.25"'))
+          gradle.write_text(t.replace('versionCode = 106','versionCode = 133').replace('versionName = "0.11.94"','versionName = "0.12.26"'))
 
           # Restore the already-cropped six-session joker templates from the successful v0.12.10 APK artifact.
           import zipfile
@@ -80,6 +80,35 @@ jobs:
             data=apk.read(matches[0])
             (root/'app/src/main/assets/card_templates'/name).write_bytes(data)
             print(f'Restored saved cropped template {name}: {len(data)} bytes')
+
+          # Add the user's new real-game Joker card sample. The left vertical JOKER
+          # letters are colored (big joker); the right vertical JOKER letters are
+          # grayscale (small joker). Crop only the letter columns, never the artwork.
+          from urllib.request import urlopen
+          from io import BytesIO
+          sample_url='https://raw.githubusercontent.com/q55803825-hue/ddz/main/Screenshot_20261228_151943_com.huawei.photos.jpg'
+          sample_data=None
+          for attempt in range(1,7):
+            try:
+              with urlopen(sample_url,timeout=45) as response: sample_data=response.read()
+              break
+            except Exception:
+              if attempt==6: raise
+              time.sleep(attempt*2)
+          sample=Image.open(BytesIO(sample_data)).convert('RGB')
+          print(f'Loaded new Joker sample image: {sample.size}')
+          if sample.width < 1700 or sample.height < 700:
+            raise RuntimeError(f'Unexpected screenshot dimensions: {sample.size}')
+          # Screenshot is 1830x810. These two boxes isolate the printed vertical
+          # letter strips from the combined Joker card at the upper-right table.
+          crops={
+            '大_s7_big.png': (1297, 247, 1328, 375),
+            '小_s7_small.png': (1330, 247, 1364, 375),
+          }
+          for name,box in crops.items():
+            out=root/'app/src/main/assets/card_templates'/name
+            sample.crop(box).save(out,format='PNG')
+            print(f'Added new letter-only Joker template {name}: crop={box}, bytes={out.stat().st_size}')
 
           # Dump the actual baseline recognizer and matcher declarations for safe integration.
           for rel in (
@@ -260,9 +289,9 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" output/DouDiZhuCounter-v0.12.25-debug.apk
+          cp "$APK" output/DouDiZhuCounter-v0.12.26-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.25-APK
+          name: 斗地主记牌器-v0.12.26-APK
           path: output/DouDiZhuCounter-v0.12.25-debug.apk
           if-no-files-found: error
