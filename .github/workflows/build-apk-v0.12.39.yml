@@ -1,0 +1,157 @@
+name: Build DouDiZhu APK v0.12.39 from v0.12.38
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-apk-v0.12.39.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Download the successful v0.12.38 source and APK archive
+        uses: actions/download-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.38-APK及完整源码
+          path: baseline
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: q55803825-hue/ddz
+          run-id: 52402470634
+      - name: Extract v0.12.38 project
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -q baseline/*.zip -d unpacked
+          SOURCE_ZIP=$(find unpacked -type f -name '*v0.12.38-source.zip' -print -quit)
+          test -n "$SOURCE_ZIP"
+          mkdir project
+          unzip -q "$SOURCE_ZIP" -d project
+          PROJECT_DIR=$(dirname "$(find project -type f -name settings.gradle.kts -print -quit)")
+          test -n "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Fix opponent Joker color classification and restrict logs to bottom cards
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import re,sys
+          root=Path(sys.argv[1])
+          cap=root/'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
+          s=cap.read_text()
+          s=s.replace('    private var lastUpperJokerDiagnostic = ""\\n    private var lastLowerJokerDiagnostic = ""\\n    private var lastLowerJokerDiagnosticAt = 0L\\n','')
+          start=s.find('    private val lastInAppJokerLogs = mutableMapOf<String, String>()')
+          if start>=0:
+            end=s.find('\\n    override fun onCreate()',start)
+            if end<0: raise RuntimeError('joker log helper end missing')
+            s=s[:start]+s[end:]
+          start=s.find('            val upperJokerState = upperJokers.joinToString')
+          end=s.find('            // 不再扫描三个头像上方的地主标识。',start)
+          if start<0 or end<0: raise RuntimeError('upper/lower Joker diagnostics block not found')
+          s=s[:start]+s[end:]
+          start=s.find('                    val jokerDelta = delta.filter')
+          end=s.find('                    if (accepted) {',start)
+          if start<0 or end<0: raise RuntimeError('Joker ledger diagnostics block not found')
+          s=s[:start]+'                    val accepted = delta.isNotEmpty() && delta.size <= 20 && counter.addPlayed(side, delta, deltaSuits)\\n'+s[end:]
+          s=s.replace('requireStackedLetters = true, useOpponentSamples = true, debugTag = "JOKER_UPPER_SMALL"','requireStackedLetters = true')
+          s=s.replace('requireStackedLetters = true, useOpponentSamples = true, debugTag = "JOKER_LOWER_COLOR"','requireStackedLetters = true')
+          s=s.replace('requireStackedLetters = true, useOpponentSamples = true','requireStackedLetters = true')
+          s=s.replace('日志记录底牌识别及上家小王、下家王炸、下家小王扣牌三种诊断，可查看、复制和清空。','日志只记录底牌识别信息，可查看、复制和清空。')
+          cap.write_text(s)
+
+          rec=root/'app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt'
+          rs=rec.read_text()
+          old='''            val template=try {
+                if(useOpponentSamples) matcher.matchOpponentJoker(bitmap) else matcher.matchJoker(bitmap)
+            } finally { bitmap.recycle() }
+            val rank=when {
+                redRatio>=0.18f -> "大"
+                redRatio<=0.08f && inkCount>0 -> "小"
+                else -> template
+            }
+            if(debugTag.isNotEmpty()) android.util.Log.i(debugTag,
+                "bounds="+left+","+top+","+right+","+bottom+" parts="+group.size+
+                " redRatio="+redRatio+" ink="+inkCount+" sample="+template+" final="+rank)
+'''
+          new='''            // Opponent cards: classify only from the measured ink of the stacked
+            // vertical letters. The legacy opponent PNGs are colored card-stripe crops,
+            // not letter glyphs, and must not influence the big/small decision.
+            val template=try {
+                if (requireStackedLetters) null else matcher.matchJoker(bitmap)
+            } finally { bitmap.recycle() }
+            val rank=if (requireStackedLetters) {
+                when {
+                    inkCount >= 12 && redRatio >= 0.35f -> "大"
+                    inkCount >= 12 && redRatio <= 0.08f -> "小"
+                    else -> null
+                }
+            } else when {
+                redRatio>=0.18f -> "大"
+                redRatio<=0.08f && inkCount>0 -> "小"
+                else -> template
+            }
+'''
+          if old not in rs: raise RuntimeError('Joker classification block differs from v0.12.38 source')
+          rs=rs.replace(old,new,1)
+          rec.write_text(rs)
+
+          main=root/'app/src/main/java/com/example/doudizhucounter/MainActivity.kt'
+          ms=main.read_text().replace('日志记录底牌识别及上家小王、下家王炸、下家小王扣牌三种诊断，可查看、复制和清空。','日志只记录底牌识别信息，可查看、复制和清空。')
+          main.write_text(ms)
+
+          gradle=root/'app/build.gradle.kts'
+          gs=gradle.read_text()
+          if 'versionCode = 145' not in gs or 'versionName = "0.12.38"' not in gs:
+            raise RuntimeError('Expected v0.12.38 version metadata not found')
+          gs=gs.replace('versionCode = 145','versionCode = 146').replace('versionName = "0.12.38"','versionName = "0.12.39"')
+          gradle.write_text(gs)
+
+          forbidden=['jokerRecognitionLog','JOKER_UPPER_SMALL','JOKER_LOWER_BOMB','JOKER_LOWER_COLOR','lastInAppJokerLogs','上家小王记账诊断','下家王炸记账诊断','下家小王扣牌诊断']
+          combined=cap.read_text()+rec.read_text()+main.read_text()
+          left=[x for x in forbidden if x in combined]
+          if left: raise RuntimeError('Opponent Joker logs remain: '+str(left))
+          if 'bottomRecognitionLog(' not in cap.read_text(): raise RuntimeError('Bottom-card recognition logging unexpectedly missing')
+          if 'requireStackedLetters = true' not in cap.read_text(): raise RuntimeError('Opponent Joker scan missing')
+          print('Patched v0.12.38 baseline; own-hand recognizer branch is unchanged.')
+          PY
+      - name: Build APK
+        run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
+      - name: Verify and package APK plus full source
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p output
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/apk-badging.txt
+          grep -q "versionName='0.12.39'" output/apk-badging.txt
+          grep -q "versionCode='146'" output/apk-badging.txt
+          cp "$APK" output/DouDiZhuCounter-v0.12.39-debug.apk
+          cd "$(dirname "$PROJECT_DIR")"
+          zip -qr "$GITHUB_WORKSPACE/output/DouDiZhuCounter-v0.12.39-source.zip" "$(basename "$PROJECT_DIR")"
+          cd "$GITHUB_WORKSPACE"
+          printf '%s\\n' 'Based on successful v0.12.38. Opponent Jokers classified from measured vertical-letter ink color; removed opponent Joker diagnostics from in-app log; bottom-card recognition logs only. Own-hand Joker logic unchanged.' > output/CHANGELOG-v0.12.39.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.39-APK及完整源码
+          path: output/
+          if-no-files-found: error
