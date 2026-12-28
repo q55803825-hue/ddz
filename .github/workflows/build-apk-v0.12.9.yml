@@ -168,10 +168,10 @@ jobs:
           s=s.replace('''            gravity = Gravity.BOTTOM or Gravity.LEFT
                       x = dp(2)
                       y = 0
-                      alpha = 0.56f''','''            gravity = Gravity.BOTTOM or Gravity.RIGHT
+                      alpha = 0.76f''','''            gravity = Gravity.BOTTOM or Gravity.RIGHT
                       x = dp(4)
                       y = 0
-                      alpha = 0.76f''')
+                      alpha = 0.56f''')
           # Keep the panel on the far right; align its bottom edge with the history bar top.
           s=s.replace('alpha = 0.76f','alpha = 0.56f')
           old='''            val count = state.remaining.getOrElse(i) { 0 }
