@@ -183,7 +183,7 @@ jobs:
                   }'''
           import re
           rs, stack_count = re.subn(
-              r'val stackedLetters = group\\.size >= 4 &&\\s+height >= maxOf\\(48f, fullHeight \\* 0\\.22f\\) && width <= height \\* 0\\.44f',
+              r'val stackedLetters = group\.size >= 4 &&\s+height >= maxOf\(48f, fullHeight \* 0\.22f\) && width <= height \* 0\.44f',
               lambda _match: new_stack,
               rs,
               count=1
