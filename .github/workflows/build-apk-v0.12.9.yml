@@ -182,15 +182,10 @@ jobs:
                       val redRatio = if (totalInk == 0) 0f else redInk.toFloat() / totalInk'''
           rs, color_count = re.subn(color_pattern, color_replacement, rs, count=1, flags=re.S)
           if color_count != 1: raise RuntimeError('Could not replace joker component color classifier')
-          old_rank='''            val rank = when {
-                redRatio >= 0.18f -> "大"
-                redRatio <= 0.08f && totalInk > 0 -> "小"
-                else -> template
-            }'''
-          new_rank='''            // Colored/red vertical letters are Big Joker; grayscale/black letters are Small Joker.
-            val rank = if (totalInk > 0 && redRatio >= 0.12f) "大" else if (totalInk > 0) "小" else template'''
-          if old_rank not in rs: raise RuntimeError('Could not replace joker color decision')
-          rs=rs.replace(old_rank,new_rank,1)
+          rank_pattern = r'            val rank = when \{\s*redRatio >= 0\.18f -> "大"\s*redRatio <= 0\.08f && totalInk > 0 -> "小"\s*else -> template\s*\}'
+          rank_replacement = '            val rank = if (totalInk > 0 && redRatio >= 0.12f) "大" else if (totalInk > 0) "小" else template'
+          rs, rank_count = re.subn(rank_pattern, rank_replacement, rs, count=1)
+          if rank_count != 1: raise RuntimeError('Could not replace joker color decision')
           recognizer.write_text(rs)
           print('Opponent joker scan restores the original 0.12.27 vertical grouping, sorts paired joker columns left-to-right, and classifies each by the printed letter colour; own-hand defaults remain unchanged.')
 
