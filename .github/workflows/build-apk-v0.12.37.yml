@@ -278,21 +278,26 @@ jobs:
           # Keep the panel on the far right; align its bottom edge with the history bar top.
           s=s.replace('alpha = 0.76f','alpha = 0.80f')
           # Update remaining counts and highlight unseen Jokers/bombs.
-          old='''            val count = state.remaining.getOrElse(i) { 0 }
-            (row.getChildAt(1) as? TextView)?.text = count.toString()'''
-          new='''            val count = state.remaining.getOrElse(i) { 0 }
-            (row.getChildAt(1) as? TextView)?.text = count.toString()
-            val rank = (row.getChildAt(0) as? TextView)?.text?.toString().orEmpty()
-            val jokerRows = (0 until rows.childCount).mapNotNull { index -> rows.getChildAt(index) as? LinearLayout }
-                .filter { (it.getChildAt(0) as? TextView)?.text?.toString() in listOf("大", "小") }
-            val bothJokersUnseen = jokerRows.size == 2 && jokerRows.all { (it.getChildAt(1) as? TextView)?.text?.toString() == "1" }
-            val highlight = count == 4 || (rank in listOf("大", "小") && bothJokersUnseen)
-            val tint = if (highlight) 0xFF39FF14.toInt() else Color.WHITE
-            (row.getChildAt(0) as? TextView)?.setTextColor(tint)
-            (row.getChildAt(1) as? TextView)?.setTextColor(tint)'''
-          if old not in s:
-            raise RuntimeError('Could not find remaining-count refresh block')
-          s=s.replace(old,new)
+          source_lines=s.splitlines()
+          count_index=next((i for i,line in enumerate(source_lines) if 'val count = state.remaining.getOrElse(i) { 0 }' in line),-1)
+          if count_index < 0: raise RuntimeError('Could not find remaining-count refresh line')
+          indent=source_lines[count_index][:len(source_lines[count_index])-len(source_lines[count_index].lstrip())]
+          deeper=indent+'    '
+          panel_lines=[
+              indent+'val count = state.remaining.getOrElse(i) { 0 }',
+              indent+'(row.getChildAt(1) as? TextView)?.text = count.toString()',
+              indent+'val rank = (row.getChildAt(0) as? TextView)?.text?.toString().orEmpty()',
+              indent+'val jokerRows = (0 until rows.childCount).mapNotNull { index -> rows.getChildAt(index) as? LinearLayout }',
+              deeper+'.filter { (it.getChildAt(0) as? TextView)?.text?.toString() in listOf("大", "小") }',
+              indent+'val bothJokersUnseen = jokerRows.size == 2 && jokerRows.all { (it.getChildAt(1) as? TextView)?.text?.toString() == "1" }',
+              indent+'val highlight = count == 4 || (rank in listOf("大", "小") && bothJokersUnseen)',
+              indent+'val tint = if (highlight) 0xFF39FF14.toInt() else Color.WHITE',
+              indent+'(row.getChildAt(0) as? TextView)?.setTextColor(tint)',
+              indent+'(row.getChildAt(1) as? TextView)?.setTextColor(tint)'
+          ]
+          source_lines[count_index:count_index+2]=panel_lines
+          s='\\n'.join(source_lines)+'\\n'
+
           # Replace alignment method by locating its declaration and next method, independent of whitespace.
           align_start=s.find('    private fun alignCardPanelToHistoryTop() {')
           if align_start < 0: raise RuntimeError('Could not find card panel alignment function')
