@@ -189,13 +189,13 @@ jobs:
           if old not in s:
             raise RuntimeError('Could not find remaining-count refresh block')
           s=s.replace(old,new)
-          # Keep the top panel pinned and lower overlay opacity for reliable touch pass-through.
+          # Keep the panel at the far right and align its bottom with the history bar top.
           align_old='fillHighlighted(lowerHistoryFlow, state.lowerHistory)'
           align_new='fillHighlighted(lowerHistoryFlow, state.lowerHistory)\n        '
           if align_old not in s: raise RuntimeError('Could not find history refresh insertion point')
           s=s.replace(align_old,align_new)
           p.write_text(s)
-          print('Prepared v0.12.15 with strict opponent joker detection, unchanged own-hand logic, visible final rank row, and a small gap above history.')
+          print('Prepared v0.12.16 with right-aligned remaining panel and bottom-edge alignment to the history bar.')
           PY
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
@@ -211,5 +211,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: 斗地主记牌器-v0.12.16-APK
-          path: output/DouDiZhuCounter-v0.12.15-debug.apk
+          path: output/DouDiZhuCounter-v0.12.16-debug.apk
           if-no-files-found: error
