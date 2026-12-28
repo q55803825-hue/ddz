@@ -150,19 +150,15 @@ jobs:
           new_groups='val detectedGroups = findJokerGroups(extractComponents(source, source.height), source.height)\n        val groups = if (requireStackedLetters) detectedGroups.filter { it.size >= 4 } else detectedGroups'
           if old_groups not in rs: raise RuntimeError('recognizeJokers group detection not found')
           rs=rs.replace(old_groups,new_groups,1)
-          old_rank='''val rank = when {
-                redRatio >= 0.18f -> "大"'''
-          new_rank='''val rank = when {
-                requireStackedLetters -> template
-                redRatio >= 0.18f -> "大"'''
-          if old_rank not in rs: raise RuntimeError('joker colour fallback block not found')
-          rs=rs.replace(old_rank,new_rank,1)
+          needle='redRatio >= 0.18f -> "大"'
+          if needle not in rs: raise RuntimeError('joker colour classification line not found')
+          rs=rs.replace(needle, 'requireStackedLetters -> template\n                redRatio >= 0.18f -> "大"', 1)
           recognizer.write_text(rs)
           print('Opponent joker scan now requires stacked groups and a real left-letter template match; colour-only fallback remains exclusive to own-hand recognition.')
 
           # Remaining-card panel: equal-width cells, right edge, small top/right/bottom insets.
           s=s.replace('setPadding(dp(5), dp(5), dp(5), dp(5))','setPadding(dp(4), dp(4), dp(4), dp(4))',1)
-          s=s.replace('setBackgroundColor(0x70080808.toInt())','setBackgroundColor(0x70080808.toInt())',1)
+          s=s.replace('setBackgroundColor(0x70080808.toInt())','setBackgroundColor(0x60080808.toInt())',1)
           s=s.replace('text = rank; textSize = 15f;','text = rank; textSize = 17f;')
           s=s.replace('text = "4"; textSize = 15f;','text = "4"; textSize = 17f;')
           s=s.replace('row.addView(rankView, LinearLayout.LayoutParams(dp(25), dp(19)))','row.addView(rankView, LinearLayout.LayoutParams(0, dp(22), 1f))')
@@ -175,8 +171,8 @@ jobs:
                       alpha = 0.55f''','''            gravity = Gravity.TOP or Gravity.RIGHT
                       x = dp(4)
                       y = 0
-                      alpha = 0.55f''')
-          # The panel is bottom-anchored with a small 6dp gap above the history bar.
+                      alpha = 0.40f''')
+          # Pin the panel to the top edge; prevent history alignment from moving it down.
           old='''            val count = state.remaining.getOrElse(i) { 0 }
                       (row.getChildAt(1) as? TextView)?.text = count.toString()'''
           new='''            val count = state.remaining.getOrElse(i) { 0 }
@@ -192,7 +188,7 @@ jobs:
           if old not in s:
             raise RuntimeError('Could not find remaining-count refresh block')
           s=s.replace(old,new)
-          # Re-align after each history refresh so the two overlay edges remain touching.
+          # Keep the top panel pinned and lower overlay opacity for reliable touch pass-through.
           align_old='fillHighlighted(lowerHistoryFlow, state.lowerHistory)'
           align_new='fillHighlighted(lowerHistoryFlow, state.lowerHistory)\n        '
           if align_old not in s: raise RuntimeError('Could not find history refresh insertion point')
