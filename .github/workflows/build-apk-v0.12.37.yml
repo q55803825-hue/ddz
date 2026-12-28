@@ -256,7 +256,8 @@ jobs:
               indent+'} else if (delta.isEmpty()) { previous[side] = now; previousSuits[side] = currentSuits }'
           ]
           source_lines[gate_index:gate_index+3]=new_gate_lines
-          s='\n'.join(source_lines)+'\n'
+          s=chr(10).join(source_lines)+chr(10)
+          print('Generated CaptureService lines:', s.count(chr(10))+1, 'prefix:', repr(s[:140]))
           p.write_text(s)
           print('Added only three Joker diagnostic tags: JOKER_UPPER_SMALL, JOKER_LOWER_BOMB, JOKER_LOWER_COLOR. No ordinary-rank or own-hand diagnostics added.')
 
