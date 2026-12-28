@@ -175,7 +175,7 @@ jobs:
           if old_fn not in rs: raise RuntimeError('findJokerGroups declaration not found')
           rs=rs.replace(old_fn,new_fn,1)
           old_stack='''val stackedLetters = group.size >= 4 &&
-                      height >= maxOf(48f, fullHeight * 0.22f) && width <= height * 0.44f'''
+                    height >= maxOf(48f, fullHeight * 0.22f) && width <= height * 0.44f'''
           new_stack='''val stackedLetters = if (opponentStrict) {
                       group.size >= 3 &&
                           height >= maxOf(64f, fullHeight * 0.38f) && width <= height * 0.32f
