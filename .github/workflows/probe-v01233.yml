@@ -15,4 +15,5 @@ jobs:
       - name: Install actionlint
         run: go install github.com/rhysd/actionlint/cmd/actionlint@latest
       - name: Validate v0.12.33 workflow
-        run: "$(go env GOPATH)/bin/actionlint" -color .github/workflows/build-apk-v0.12.33.yml
+        run: |
+          "$(go env GOPATH)/bin/actionlint" -color .github/workflows/build-apk-v0.12.33.yml
