@@ -1,0 +1,32 @@
+name: Inspect v0.11.94 source for v0.12.36 repair
+
+on:
+  push:
+    paths:
+      - '.github/workflows/inspect-v0.12.36.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download exact v0.11.94 baseline
+        run: |
+          set -euo pipefail
+          curl -fL 'https://raw.githubusercontent.com/q55803825-hue/ddz/511b9cf6c056d039fc6e9e6d7f2b364ab6b50e78/DouDiZhuCounter-v0.11.94-left-hand-extend-three-cards.zip' -o baseline.zip
+          unzip -q baseline.zip -d project
+          ROOT="$(dirname "$(find project -type f -name settings.gradle.kts -print -quit)")"
+          echo "ROOT=$ROOT"
+          find "$ROOT/app/src/main/java" -type f -name '*.kt' -print
+          while IFS= read -r f; do
+            case "$f" in
+              *Card*Counter*.kt|*Counter*.kt|*CaptureService.kt|*CardImageRecognizer.kt|*CardTemplateMatcher.kt)
+                echo "===== SOURCE $f ====="
+                cat "$f"
+                ;;
+            esac
+          done < <(find "$ROOT/app/src/main/java" -type f -name '*.kt' | sort)
+          echo '===== BUILD VERSION ====='
+          grep -nE 'versionCode|versionName' "$ROOT/app/build.gradle.kts"
