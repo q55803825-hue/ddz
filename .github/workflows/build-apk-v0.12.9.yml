@@ -204,10 +204,6 @@ jobs:
           marker='    private fun findJokerGroups(input: List<Component>, fullHeight: Int): List<List<Component>> {'
           if marker not in rs: raise RuntimeError('findJokerGroups insertion point not found')
           rs=rs.replace(marker,helper+marker,1)
-          recognizer.write_text(rs)
-          print('Opponent Joker columns now remain separate and are ordered left-to-right; a paired Big+Small detection returns both ranks so history renders 大小 and counter deducts one of each. Own-hand default recognition remains unchanged.')
-          if old_groups not in rs: raise RuntimeError('recognizeJokers group detection not found')
-          rs=rs.replace(old_groups,new_groups,1)
           needle='redRatio >= 0.18f -> "大"'
           if needle not in rs: raise RuntimeError('joker colour classification line not found')
           rs=rs.replace(needle, 'requireStackedLetters -> template\n                redRatio >= 0.18f -> "大"', 1)
