@@ -1,4 +1,4 @@
-name: Build DouDiZhu APK v0.12.17
+name: Build DouDiZhu APK v0.12.18
 
 on:
   workflow_dispatch:
@@ -28,7 +28,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare baseline, strict opponent joker scan and v0.12.17 restored baseline opacity
+      - name: Prepare baseline, strict opponent joker scan and v0.12.18 restored baseline opacity
         shell: bash
         run: |
           set -euo pipefail
@@ -56,7 +56,7 @@ jobs:
           gradle=root/'app/build.gradle.kts'
           t=gradle.read_text()
           assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
-          gradle.write_text(t.replace('versionCode = 106','versionCode = 124').replace('versionName = "0.11.94"','versionName = "0.12.17"'))
+          gradle.write_text(t.replace('versionCode = 106','versionCode = 125').replace('versionName = "0.11.94"','versionName = "0.12.18"'))
 
           # These are crops of ONLY the vertical JOKER letters, not the illustration.
           samples=[
@@ -168,12 +168,12 @@ jobs:
           s=s.replace('''            gravity = Gravity.BOTTOM or Gravity.LEFT
                       x = dp(2)
                       y = 0
-                      alpha = 0.76f''','''            gravity = Gravity.BOTTOM or Gravity.RIGHT
+                      alpha = 0.56f''','''            gravity = Gravity.BOTTOM or Gravity.RIGHT
                       x = dp(4)
                       y = 0
                       alpha = 0.76f''')
           # Keep the panel on the far right; align its bottom edge with the history bar top.
-          s=s.replace('alpha = 0.76f','alpha = 0.40f')
+          s=s.replace('alpha = 0.76f','alpha = 0.56f')
           old='''            val count = state.remaining.getOrElse(i) { 0 }
                       (row.getChildAt(1) as? TextView)?.text = count.toString()'''
           new='''            val count = state.remaining.getOrElse(i) { 0 }
@@ -195,7 +195,7 @@ jobs:
           if align_old not in s: raise RuntimeError('Could not find history refresh insertion point')
           s=s.replace(align_old,align_new)
           p.write_text(s)
-          print('Prepared v0.12.17 with 0.11.94 baseline overlay opacity restored.')
+          print('Prepared v0.12.18 with 0.11.94 baseline overlay opacity restored.')
           PY
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
@@ -207,9 +207,9 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" output/DouDiZhuCounter-v0.12.17-debug.apk
+          cp "$APK" output/DouDiZhuCounter-v0.12.18-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.17-APK
-          path: output/DouDiZhuCounter-v0.12.17-debug.apk
+          name: 斗地主记牌器-v0.12.18-APK
+          path: output/DouDiZhuCounter-v0.12.18-debug.apk
           if-no-files-found: error
