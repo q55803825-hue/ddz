@@ -391,8 +391,8 @@ jobs:
           if decl not in ms: raise RuntimeError('matcher templates property missing')
           ms=ms.replace(decl,decl+'\n    private val opponentJokerTemplates: List<Template>',1)
           init_needle='''        require(templates.any { it.rank == "K" } && templates.any { it.rank == "3" }) {
-              "Card template bank incomplete: K/3 templates are required"
-          }'''
+            "Card template bank incomplete: K/3 templates are required"
+        }'''
           init_add=init_needle+'''
           opponentJokerTemplates = (context.assets.list("opponent_joker_templates") ?: emptyArray<String>()).mapNotNull { name ->
               val rank = name.substringBefore('_')
