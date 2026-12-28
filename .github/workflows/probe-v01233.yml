@@ -1,5 +1,4 @@
 name: Actions dispatch diagnostic v0.12.33
-# trigger follow-up push
 on:
   push:
     branches:
@@ -9,8 +8,11 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
+  validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Confirm Actions runner starts
-        run: echo "GitHub Actions runner started successfully"
+      - uses: actions/checkout@v4
+      - name: Install actionlint
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@latest
+      - name: Validate v0.12.33 workflow
+        run: "$(go env GOPATH)/bin/actionlint" -color .github/workflows/build-apk-v0.12.33.yml
