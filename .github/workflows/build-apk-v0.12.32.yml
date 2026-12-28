@@ -174,8 +174,6 @@ jobs:
           new_fn='private fun findJokerGroups(input: List<Component>, fullHeight: Int, opponentStrict: Boolean = false): List<List<Component>> {'
           if old_fn not in rs: raise RuntimeError('findJokerGroups declaration not found')
           rs=rs.replace(old_fn,new_fn,1)
-          old_stack='''val stackedLetters = group.size >= 4 &&
-                    height >= maxOf(48f, fullHeight * 0.22f) && width <= height * 0.44f'''
           new_stack='''val stackedLetters = if (opponentStrict) {
                       group.size >= 3 &&
                           height >= maxOf(64f, fullHeight * 0.38f) && width <= height * 0.32f
@@ -183,8 +181,15 @@ jobs:
                       group.size >= 4 &&
                           height >= maxOf(48f, fullHeight * 0.22f) && width <= height * 0.44f
                   }'''
-          if old_stack not in rs: raise RuntimeError('stacked-letter grouping rule not found')
-          rs=rs.replace(old_stack,new_stack,1)
+          import re
+          rs, stack_count = re.subn(
+              r'val stackedLetters = group\\.size >= 4 &&\\s+height >= maxOf\\(48f, fullHeight \\* 0\\.22f\\) && width <= height \\* 0\\.44f',
+              lambda _match: new_stack,
+              rs,
+              count=1
+          )
+          if stack_count != 1:
+              raise RuntimeError('stacked-letter grouping rule not found; expected one baseline rule')
 
           old_groups='val groups = findJokerGroups(extractComponents(source, source.height), source.height)'
           new_groups='''val detectedGroups = findJokerGroups(extractComponents(source, source.height), source.height, requireStackedLetters)
