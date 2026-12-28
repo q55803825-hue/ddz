@@ -1,4 +1,4 @@
-name: Build DouDiZhu APK v0.12.38
+name: Build DouDiZhu APK v0.12.39
 # Rebuild trigger after fixing literal newline escaping in generated Kotlin source.
 
 on:
@@ -7,7 +7,7 @@ on:
     branches:
       - main
     paths:
-      - '.github/workflows/build-apk-v0.12.38.yml'
+      - '.github/workflows/build-apk-v0.12.39.yml'
 
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
     steps:
       - name: Confirm Actions runner starts
         run: |
-          echo "v0.12.38 workflow parsed successfully"
+          echo "v0.12.39 workflow parsed successfully"
           echo "Commit: $GITHUB_SHA"
 
   build:
@@ -47,7 +47,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: q55803825-hue/ddz
           run-id: 52222047340
-      - name: Prepare 0.11.94 opponent recognition, three targeted Joker diagnostics and v0.12.38 panel
+      - name: Prepare 0.11.94 opponent recognition, three targeted Joker diagnostics and v0.12.39 panel
         shell: bash
         run: |
           set -euo pipefail
@@ -75,11 +75,11 @@ jobs:
           gradle=root/'app/build.gradle.kts'
           t=gradle.read_text()
           assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
-          gradle.write_text(t.replace('versionCode = 106','versionCode = 145').replace('versionName = "0.11.94"','versionName = "0.12.38"'))
+          gradle.write_text(t.replace('versionCode = 106','versionCode = 146').replace('versionName = "0.11.94"','versionName = "0.12.39"'))
           # The home-screen title is hardcoded in this baseline; keep it identical to APK metadata.
           main=root/'app/src/main/java/com/example/doudizhucounter/MainActivity.kt'
           ms=main.read_text()
-          ms=ms.replace('斗地主记牌器 0.11.94','斗地主记牌器 0.12.38').replace('斗地主记牌器 0.12.37','斗地主记牌器 0.12.38')
+          ms=ms.replace('斗地主记牌器 0.11.94','斗地主记牌器 0.12.39').replace('斗地主记牌器 0.12.37','斗地主记牌器 0.12.39')
           main.write_text(ms)
 
           # Restore the already-cropped six-session joker templates from the successful v0.12.10 APK artifact.
@@ -327,7 +327,7 @@ jobs:
           '''
           s=s[:align_start]+new_align+s[align_end:]
           p.write_text(s)
-          print('Prepared v0.12.38 with 0.11.94 baseline overlay opacity restored.')
+          print('Prepared v0.12.39 with 0.11.94 baseline overlay opacity restored.')
           PY
       - name: Rebuild six opponent-only Joker templates and correct the three Joker cases
         shell: bash
@@ -355,7 +355,14 @@ jobs:
             'Screenshot_20261225_221958_www.yifuzhiming126.cn.jpg',
             'Screenshot_20261228_151943_com.huawei.photos.jpg',
           ]
-          boxes={'大':(1297,247,1328,375),'小':(1330,247,1364,375)}
+          left_side_samples={
+              'Screenshot_20261225_151034_www.yifuzhiming126.cn.jpg',
+              'Screenshot_20261225_160531_www.yifuzhiming126.cn.jpg',
+              'Screenshot_20261225_221543_www.yifuzhiming126.cn.jpg',
+              'Screenshot_20261225_221958_www.yifuzhiming126.cn.jpg',
+          }
+          right_boxes={'大':(1297,247,1328,375),'小':(1330,247,1364,375)}
+          left_boxes={'大':(462,247,493,375),'小':(495,247,529,375)}
           for n,filename in enumerate(samples,1):
               url='https://raw.githubusercontent.com/q55803825-hue/ddz/main/'+filename
               data=None
@@ -370,6 +377,7 @@ jobs:
               print('sample',n,filename,image.size)
               if image.width<1700 or image.height<700:
                   raise RuntimeError('unexpected screenshot size '+filename+str(image.size))
+              boxes=left_boxes if filename in left_side_samples else right_boxes
               for rank,box in boxes.items():
                   crop=image.crop(box)
                   pix=list(crop.getdata())
@@ -627,6 +635,50 @@ jobs:
           print('Six screenshot templates installed; opponent detector and in-app Joker diagnostics patched.')
           PY
 
+      - name: Keep only bottom-card recognition logs and verify Joker sample crops
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import re, sys
+          root=Path(sys.argv[1])
+          p=root/'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
+          s=p.read_text()
+          s=s.replace('import android.util.Log\\n','')
+          s=re.sub(r'\\n\\s*private var lastUpperJokerDiagnostic = ""\\s*\\n\\s*private var lastLowerJokerDiagnostic = ""\\s*\\n\\s*private var lastLowerJokerDiagnosticAt = 0L', '', s)
+          s=re.sub(r'\\n\\s*private val lastInAppJokerLogs = mutableMapOf<String, String>\\(\\)\\s*private fun jokerRecognitionLog\\(key: String, message: String\\) \\{.*?prefs\\.edit\\(\\)\\.putString\\("lines", lines\\.joinToString\\("\\\\n"\\)\\)\\.apply\\(\\)\\s*\\}', '', s, flags=re.S)
+          s=re.sub(r'\\n\\s*val upperJokerState = upperJokers\\.joinToString.*?lastUpperJokerDiagnostic = upperJokerState\\s*\\}', '', s, flags=re.S)
+          s=re.sub(r'\\n\\s*val lowerJokerState = lowerJokers\\.joinToString.*?lastLowerJokerDiagnosticAt = lowerDiagNow\\s*\\}', '', s, flags=re.S)
+          s=re.sub(r'^\\s*val jokerDelta = delta\\.filter.*\\n', '', s, flags=re.M)
+          s=re.sub(r'^\\s*val jokerBefore = counter\\.viewState\\(\\)\\s*\\n', '', s, flags=re.M)
+          s=re.sub(r'^\\s*val jokerAfter = counter\\.viewState\\(\\)\\s*\\n', '', s, flags=re.M)
+          s=re.sub(r'\\n\\s*if \\(side == "upper" && jokerDelta\\.isNotEmpty\\(\\)\\) \\{.*?\\n\\s*\\}', '', s, flags=re.S)
+          s=re.sub(r'\\n\\s*val jokerLabel = if \\(jokerDelta.*?jokerRecognitionLog\\(.*?\\)\\s*', '\\n', s, flags=re.S)
+          s=s.replace('useOpponentSamples = true, debugTag = "JOKER_UPPER_SMALL"', 'useOpponentSamples = true')
+          s=s.replace('useOpponentSamples = true, debugTag = "JOKER_LOWER_COLOR"', 'useOpponentSamples = true')
+          p.write_text(s)
+
+          r=root/'app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt'
+          rs=r.read_text()
+          rs=rs.replace('                  debugTag: String = ""\\n', '')
+          rs=re.sub(r'\\n\\s*if\\(debugTag\\.isNotEmpty\\(\\)\\) android\\.util\\.Log\\.i\\(debugTag,.*?final="\\+rank\\)', '', rs, flags=re.S)
+          r.write_text(rs)
+
+          m=root/'app/src/main/java/com/example/doudizhucounter/MainActivity.kt'
+          mt=m.read_text()
+          mt=mt.replace('识别日志','底牌识别日志')
+          mt=mt.replace('日志记录底牌识别及三种指定的大小王诊断，不记录普通牌日志。','日志仅记录底牌翻开后的三张牌识别结果，不记录手牌、扣牌、重置或其他识别日志。')
+          mt=mt.replace('日志记录底牌和三种指定大小王诊断','日志仅记录底牌识别信息')
+          m.write_text(mt)
+
+          # Fail the build if opponent diagnostic logging remains in generated Kotlin.
+          all_text=p.read_text()+rs
+          forbidden=['jokerRecognitionLog','JOKER_UPPER_SMALL','JOKER_LOWER_BOMB','JOKER_LOWER_COLOR','debugTag']
+          remaining=[x for x in forbidden if x in all_text]
+          if remaining: raise RuntimeError('Opponent diagnostic logging still present: '+str(remaining))
+          print('Opponent Joker diagnostics removed. Only the pre-existing bottom-card recognition log remains.')
+          PY
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
       - name: Verify and stage APK
@@ -638,15 +690,15 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/apk-badging.txt
-          grep -q "versionName='0.12.38'" output/apk-badging.txt
-          grep -q "versionCode='145'" output/apk-badging.txt
-          cp "$APK" output/DouDiZhuCounter-v0.12.38-debug.apk
+          grep -q "versionName='0.12.39'" output/apk-badging.txt
+          grep -q "versionCode='146'" output/apk-badging.txt
+          cp "$APK" output/DouDiZhuCounter-v0.12.39-debug.apk
           cd "$PROJECT_DIR/.."
-          zip -qr "$GITHUB_WORKSPACE/output/DouDiZhuCounter-v0.12.38-source.zip" "$(basename "$PROJECT_DIR")"
+          zip -qr "$GITHUB_WORKSPACE/output/DouDiZhuCounter-v0.12.39-source.zip" "$(basename "$PROJECT_DIR")"
           cd "$GITHUB_WORKSPACE"
-          printf '%s\n' '0.12.38: v0.12.29 opponent baseline; six real-game Joker samples isolated for opponents; corrected separate-column detection and glyph-mask color; three Joker diagnostics visible in the in-app log.' > output/CHANGELOG-v0.12.38.txt
+          printf '%s\n' '0.12.39: v0.12.29 opponent baseline; six real-game Joker samples isolated for opponents; corrected separate-column detection and glyph-mask color; three Joker diagnostics visible in the in-app log.' > output/CHANGELOG-v0.12.39.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.38-APK及完整源码
+          name: 斗地主记牌器-v0.12.39-APK及完整源码
           path: output/
           if-no-files-found: error
