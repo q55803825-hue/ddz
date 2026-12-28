@@ -355,14 +355,14 @@ jobs:
             'Screenshot_20261225_221958_www.yifuzhiming126.cn.jpg',
             'Screenshot_20261228_151943_com.huawei.photos.jpg',
           ]
-          left_side_samples={
-              'Screenshot_20261225_151034_www.yifuzhiming126.cn.jpg',
-              'Screenshot_20261225_160531_www.yifuzhiming126.cn.jpg',
-              'Screenshot_20261225_221543_www.yifuzhiming126.cn.jpg',
-              'Screenshot_20261225_221958_www.yifuzhiming126.cn.jpg',
+          sample_boxes={
+              'Screenshot_20261225_151034_www.yifuzhiming126.cn.jpg': {'大':(462,247,493,375),'小':(495,247,529,375)},
+              'Screenshot_20261225_160531_www.yifuzhiming126.cn.jpg': {'大':(462,247,493,375),'小':(495,247,529,375)},
+              'Screenshot_20261225_221519_www.yifuzhiming126.cn.jpg': {'大':(1335,247,1366,375),'小':(1370,247,1404,375)},
+              'Screenshot_20261225_221543_www.yifuzhiming126.cn.jpg': {'大':(462,247,493,375),'小':(495,247,529,375)},
+              'Screenshot_20261225_221958_www.yifuzhiming126.cn.jpg': {'大':(462,247,493,375),'小':(495,247,529,375)},
+              'Screenshot_20261228_151943_com.huawei.photos.jpg': {'大':(1297,247,1328,375),'小':(1330,247,1364,375)},
           }
-          right_boxes={'大':(1297,247,1328,375),'小':(1330,247,1364,375)}
-          left_boxes={'大':(462,247,493,375),'小':(495,247,529,375)}
           for n,filename in enumerate(samples,1):
               url='https://raw.githubusercontent.com/q55803825-hue/ddz/main/'+filename
               data=None
@@ -377,7 +377,7 @@ jobs:
               print('sample',n,filename,image.size)
               if image.width<1700 or image.height<700:
                   raise RuntimeError('unexpected screenshot size '+filename+str(image.size))
-              boxes=left_boxes if filename in left_side_samples else right_boxes
+              boxes=sample_boxes[filename]
               for rank,box in boxes.items():
                   crop=image.crop(box)
                   pix=list(crop.getdata())
@@ -385,6 +385,11 @@ jobs:
                   dark=sum(1 for r,g,b in pix if (r+g+b)//3<145)
                   if max(red,dark)<20:
                       raise RuntimeError('empty Joker crop '+filename+' '+rank)
+                  red_ratio=red/max(dark,1)
+                  if rank=='大' and red_ratio<0.18:
+                      raise RuntimeError('big-Joker crop is not visibly colored: '+filename+' ratio='+str(red_ratio)+' box='+str(box))
+                  if rank=='小' and red_ratio>0.10:
+                      raise RuntimeError('small-Joker crop contains too much red: '+filename+' ratio='+str(red_ratio)+' box='+str(box))
                   out=opponent_dir/(rank+'_real'+str(n).zfill(2)+'.png')
                   crop.save(out,format='PNG')
                   print('template',out.name,'red',red,'dark',dark,'bytes',out.stat().st_size)
@@ -657,6 +662,9 @@ jobs:
           s=re.sub(r'\n\s*if \(side == "lower" && \(jokerDelta.*?\n\s*\}', '', s, flags=re.S)
           s=s.replace('useOpponentSamples = true, debugTag = "JOKER_UPPER_SMALL"', 'useOpponentSamples = true')
           s=s.replace('useOpponentSamples = true, debugTag = "JOKER_LOWER_COLOR"', 'useOpponentSamples = true')
+          s=s.replace('识别日志','底牌识别日志').replace('底牌底牌识别日志','底牌识别日志')
+          s=s.replace('日志记录底牌识别及三种指定的大小王诊断，不记录普通牌日志。','日志仅记录底牌翻开后的三张牌识别结果，不记录手牌、扣牌、重置或其他识别日志。')
+          s=s.replace('之后写入底牌和三种指定大小王诊断','之后只写底牌识别日志')
           p.write_text(s)
 
           r=root/'app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt'
@@ -695,7 +703,7 @@ jobs:
           cd "$PROJECT_DIR/.."
           zip -qr "$GITHUB_WORKSPACE/output/DouDiZhuCounter-v0.12.39-source.zip" "$(basename "$PROJECT_DIR")"
           cd "$GITHUB_WORKSPACE"
-          printf '%s\n' '0.12.39: v0.12.29 opponent baseline; six real-game Joker samples isolated for opponents; corrected separate-column detection and glyph-mask color; three Joker diagnostics visible in the in-app log.' > output/CHANGELOG-v0.12.39.txt
+          printf '%s\n' '0.12.39: per-screenshot Joker sample crops corrected and color-validated; opponent samples isolated from own-hand recognition; only bottom-card recognition logs retained.' > output/CHANGELOG-v0.12.39.txt
       - uses: actions/upload-artifact@v4
         with:
           name: 斗地主记牌器-v0.12.39-APK及完整源码
