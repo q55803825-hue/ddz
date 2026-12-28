@@ -1,4 +1,4 @@
-name: Build DouDiZhu APK v0.12.10
+name: Build DouDiZhu APK v0.12.11
 
 on:
   workflow_dispatch:
@@ -45,8 +45,8 @@ jobs:
           root=Path(sys.argv[1])
           gradle=root/'app/build.gradle.kts'
           t=gradle.read_text()
-          assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
-          gradle.write_text(t.replace('versionCode = 106','versionCode = 117').replace('versionName = "0.11.94"','versionName = "0.12.10"'))
+          assert 'versionCode = 117' in t and 'versionName = "0.12.10"' in t
+          gradle.write_text(t.replace('versionCode = 106','versionCode = 118').replace('versionName = "0.11.94"','versionName = "0.12.11"'))
 
           # These are crops of ONLY the vertical JOKER letters, not the illustration.
           samples=[
@@ -106,8 +106,14 @@ jobs:
           s=p.read_text()
           old='''            val upperNow = imageRecognizer.recognize(zones[0].second, 0.52f, 0.64f, 0.018f, false)
                       val lowerNow = imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, false)'''
-          new='''            val upperNow = imageRecognizer.recognize(zones[0].second, 0.52f, 0.64f, 0.018f, true)
-                      val lowerNow = imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, true)'''
+          new='''            // 普通点数识别关闭竖排王分组，避免 Q/K/J 的笔画被重复认成小王。
+                      // 大小王单独检测，并只接受高瘦的竖排字母列；普通 Q 不满足该比例。
+                      val upperOrdinary = imageRecognizer.recognize(zones[0].second, 0.52f, 0.64f, 0.018f, false)
+                      val lowerOrdinary = imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, false)
+                      val upperJokers = imageRecognizer.recognizeJokers(zones[0].second).filter { it.first.height() >= it.first.width() * 2 }
+                      val lowerJokers = imageRecognizer.recognizeJokers(zones[1].second).filter { it.first.height() >= it.first.width() * 2 }
+                      val upperNow = upperOrdinary + upperJokers.map { it.second }
+                      val lowerNow = lowerOrdinary + lowerJokers.map { it.second }'''
           if old not in s:
             raise RuntimeError('Could not find opponent recognition block in baseline')
           s=s.replace(old,new)
@@ -121,24 +127,31 @@ jobs:
           s=s.replace('setBackgroundColor(0xB0080808.toInt())','setBackgroundColor(0xA6080808.toInt())',1)
           s=s.replace('text = rank; textSize = 15f;','text = rank; textSize = 17f;')
           s=s.replace('text = "4"; textSize = 15f;','text = "4"; textSize = 17f;')
+          # Keep font size unchanged, but tighten only the frame's vertical padding.
+          s=s.replace('setPadding(dp(5), dp(5), dp(5), dp(5))','setPadding(dp(5), dp(1), dp(5), dp(1))',1)
           s=s.replace('LinearLayout.LayoutParams(dp(25), dp(19))','LinearLayout.LayoutParams(dp(29), dp(22))')
           s=s.replace('LinearLayout.LayoutParams(dp(22), dp(19))','LinearLayout.LayoutParams(dp(25), dp(22))')
           s=s.replace('WindowManager.LayoutParams(dp(60), WindowManager.LayoutParams.WRAP_CONTENT,','WindowManager.LayoutParams(dp(68), WindowManager.LayoutParams.WRAP_CONTENT,')
           s=s.replace('''            gravity = Gravity.BOTTOM or Gravity.LEFT
                       x = dp(2)
                       y = 0
-                      alpha = 0.76f''','''            gravity = Gravity.TOP or Gravity.RIGHT
+                      alpha = 0.76f''','''            gravity = Gravity.BOTTOM or Gravity.RIGHT
                       x = 0
                       y = 0
                       alpha = 0.82f''')
           s=s.replace('            historyBar?.post { alignCardPanelToHistoryTop() }\n','')
           s=s.replace('        historyBar?.post { alignCardPanelToHistoryTop() }\n','')
+          # Position the remaining-card frame directly above the play-history bar.
+          s=s.replace('            refreshOverlay()\n','            refreshOverlay()\n            historyBar?.post { alignCardPanelToHistoryTop() }\n',1)
           old='''            val count = state.remaining.getOrElse(i) { 0 }
                       (row.getChildAt(1) as? TextView)?.text = count.toString()'''
           new='''            val count = state.remaining.getOrElse(i) { 0 }
                       (row.getChildAt(1) as? TextView)?.text = count.toString()
                       val rank = (row.getChildAt(0) as? TextView)?.text?.toString().orEmpty()
-                      val highlight = count == 4 || (rank in listOf("大", "小") && count == 1)
+                      val jokerRows = (0 until rows.childCount).mapNotNull { index -> rows.getChildAt(index) as? LinearLayout }
+                          .filter { (it.getChildAt(0) as? TextView)?.text?.toString() in listOf("大", "小") }
+                      val bothJokersUnseen = jokerRows.size == 2 && jokerRows.all { (it.getChildAt(1) as? TextView)?.text?.toString() == "1" }
+                      val highlight = count == 4 || (rank in listOf("大", "小") && bothJokersUnseen)
                       val tint = if (highlight) Color.WHITE else 0xFFAAAAAA.toInt()
                       (row.getChildAt(0) as? TextView)?.setTextColor(tint)
                       (row.getChildAt(1) as? TextView)?.setTextColor(tint)'''
@@ -146,7 +159,7 @@ jobs:
             raise RuntimeError('Could not find remaining-count refresh block')
           s=s.replace(old,new)
           p.write_text(s)
-          print('Prepared v0.12.10 with eight letter-only template crops.')
+          print('Prepared v0.12.11 with separated opponent joker detection and compact remaining-card panel.')
           PY
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
@@ -158,9 +171,9 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" output/DouDiZhuCounter-v0.12.10-debug.apk
+          cp "$APK" output/DouDiZhuCounter-v0.12.11-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.10-APK
+          name: 斗地主记牌器-v0.12.11-APK
           path: output/DouDiZhuCounter-v0.12.10-debug.apk
           if-no-files-found: error
