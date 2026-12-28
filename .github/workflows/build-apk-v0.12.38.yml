@@ -356,12 +356,12 @@ jobs:
             'Screenshot_20261228_151943_com.huawei.photos.jpg',
           ]
           sample_boxes={
-              'Screenshot_20261225_151034_www.yifuzhiming126.cn.jpg': {'大':(462,247,493,375),'小':(495,247,529,375)},
-              'Screenshot_20261225_160531_www.yifuzhiming126.cn.jpg': {'大':(462,247,493,375),'小':(495,247,529,375)},
-              'Screenshot_20261225_221519_www.yifuzhiming126.cn.jpg': {'大':(1335,247,1366,375),'小':(1370,247,1404,375)},
-              'Screenshot_20261225_221543_www.yifuzhiming126.cn.jpg': {'大':(462,247,493,375),'小':(495,247,529,375)},
-              'Screenshot_20261225_221958_www.yifuzhiming126.cn.jpg': {'大':(462,247,493,375),'小':(495,247,529,375)},
-              'Screenshot_20261228_151943_com.huawei.photos.jpg': {'大':(1297,247,1328,375),'小':(1330,247,1364,375)},
+              'Screenshot_20261225_151034_www.yifuzhiming126.cn.jpg': [(462,247,493,375),(495,247,529,375)],
+              'Screenshot_20261225_160531_www.yifuzhiming126.cn.jpg': [(462,247,493,375),(495,247,529,375)],
+              'Screenshot_20261225_221519_www.yifuzhiming126.cn.jpg': [(1335,247,1366,375),(1370,247,1404,375)],
+              'Screenshot_20261225_221543_www.yifuzhiming126.cn.jpg': [(462,247,493,375),(495,247,529,375)],
+              'Screenshot_20261225_221958_www.yifuzhiming126.cn.jpg': [(462,247,493,375),(495,247,529,375)],
+              'Screenshot_20261228_151943_com.huawei.photos.jpg': [(1297,247,1328,375),(1330,247,1364,375)],
           }
           for n,filename in enumerate(samples,1):
               url='https://raw.githubusercontent.com/q55803825-hue/ddz/main/'+filename
@@ -377,22 +377,26 @@ jobs:
               print('sample',n,filename,image.size)
               if image.width<1700 or image.height<700:
                   raise RuntimeError('unexpected screenshot size '+filename+str(image.size))
-              boxes=sample_boxes[filename]
-              for rank,box in boxes.items():
+              measured=[]
+              for box in sample_boxes[filename]:
                   crop=image.crop(box)
                   pix=list(crop.getdata())
                   red=sum(1 for r,g,b in pix if r>85 and r>g*1.10 and r>b*1.08)
                   dark=sum(1 for r,g,b in pix if (r+g+b)//3<145)
                   if max(red,dark)<20:
-                      raise RuntimeError('empty Joker crop '+filename+' '+rank)
-                  red_ratio=red/max(dark,1)
-                  if rank=='大' and red_ratio<0.18:
-                      raise RuntimeError('big-Joker crop is not visibly colored: '+filename+' ratio='+str(red_ratio)+' box='+str(box))
-                  if rank=='小' and red_ratio>0.10:
-                      raise RuntimeError('small-Joker crop contains too much red: '+filename+' ratio='+str(red_ratio)+' box='+str(box))
+                      raise RuntimeError('empty Joker crop '+filename+' '+str(box))
+                  measured.append((red/max(dark,1),red,dark,box,crop))
+              # Do not trust left/right ordering: classify each letter crop by
+              # its actual color ink. Colored glyph is BIG; grayscale glyph is SMALL.
+              big=[x for x in measured if x[0]>=0.18]
+              small=[x for x in measured if x[0]<=0.10]
+              if len(big)!=1 or len(small)!=1:
+                  raise RuntimeError('Joker crop color labels ambiguous: '+filename+' ratios='+str([round(x[0],3) for x in measured])+' boxes='+str([x[3] for x in measured]))
+              for rank,item in [('大',big[0]),('小',small[0])]:
+                  red,dark,box,crop=item[1],item[2],item[3],item[4]
                   out=opponent_dir/(rank+'_real'+str(n).zfill(2)+'.png')
                   crop.save(out,format='PNG')
-                  print('template',out.name,'red',red,'dark',dark,'bytes',out.stat().st_size)
+                  print('template',out.name,'red',red,'dark',dark,'ratio',round(item[0],3),'bytes',out.stat().st_size)
           if len(list(opponent_dir.glob('*.png')))!=12:
               raise RuntimeError('expected 12 opponent Joker templates')
 
