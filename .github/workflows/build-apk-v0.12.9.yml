@@ -293,5 +293,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: 斗地主记牌器-v0.12.26-APK
-          path: output/DouDiZhuCounter-v0.12.25-debug.apk
+          path: output/DouDiZhuCounter-v0.12.26-debug.apk
           if-no-files-found: error
