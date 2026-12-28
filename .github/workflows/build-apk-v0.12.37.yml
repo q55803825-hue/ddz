@@ -1,4 +1,5 @@
 name: Build DouDiZhu APK v0.12.37
+# Rebuild trigger after fixing literal newline escaping in generated Kotlin source.
 
 on:
   workflow_dispatch:
