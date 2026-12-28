@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feature/v0.12.10-overlay-from-0.11.94
+      - feature/v0.12.9-overlay-from-0.11.94
     paths:
-      - '.github/workflows/build-apk-v0.12.10.yml'
+      - '.github/workflows/build-apk-v0.12.9.yml'
 
 permissions:
   contents: read
