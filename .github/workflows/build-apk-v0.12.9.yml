@@ -167,8 +167,7 @@ jobs:
           new_sig='fun recognizeJokers(source: Bitmap, requireStackedLetters: Boolean = false): List<Pair<Rect, String>> {'
           if old_sig not in rs: raise RuntimeError('recognizeJokers declaration not found')
           rs=rs.replace(old_sig,new_sig,1)
-          old_groups='val detectedGroups = findJokerGroups(extractComponents(source, source.height), source.height)
-        val groups = if (requireStackedLetters) detectedGroups.filter { it.size >= 4 } else detectedGroups'
+          old_groups='val groups = findJokerGroups(extractComponents(source, source.height), source.height)'
           new_groups='val detectedGroups = findJokerGroups(extractComponents(source, source.height), source.height)\n        val groups = if (requireStackedLetters) detectedGroups.filter { it.size >= 4 } else detectedGroups'
           if old_groups not in rs: raise RuntimeError('recognizeJokers group detection not found')
           rs=rs.replace(old_groups,new_groups,1)
