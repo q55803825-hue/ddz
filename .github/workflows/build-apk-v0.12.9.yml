@@ -29,9 +29,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Download saved v0.12.10 joker-template APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.10-APK
+          path: baseline-artifact
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: q55803825-hue/ddz
+          run-id: 52222047340
       - name: Prepare baseline, strict opponent joker scan and v0.12.25 evenly spaced panel
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -62,18 +68,16 @@ jobs:
           gradle.write_text(t.replace('versionCode = 106','versionCode = 132').replace('versionName = "0.11.94"','versionName = "0.12.25"'))
 
           # Restore the already-cropped six-session joker templates from the successful v0.12.10 APK artifact.
-          import base64, io, json, zipfile
-          from urllib.request import Request, urlopen
-          artifact_url='https://api.github.com/repos/q55803825-hue/ddz/actions/artifacts/18020263047/zip'
-          req=Request(artifact_url,headers={'Authorization':'Bearer '+__import__('os').environ['GITHUB_TOKEN'],'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
-          with urlopen(req,timeout=120) as response: artifact_data=response.read()
-          artifact_zip=zipfile.ZipFile(io.BytesIO(artifact_data))
-          apk_name=next(n for n in artifact_zip.namelist() if n.endswith('.apk'))
-          apk_data=artifact_zip.read(apk_name)
-          apk=zipfile.ZipFile(io.BytesIO(apk_data))
+          import zipfile
+          apk_candidates=list(Path('baseline-artifact').glob('*.apk'))
+          if len(apk_candidates)!=1: raise RuntimeError(f'Expected one saved baseline APK, found: {apk_candidates}')
+          apk=zipfile.ZipFile(apk_candidates[0])
+          template_suffixes=['_s1_big.png','_s1_small.png','_s2_small.png','_s3_big.png','_s3_small.png','_s4_small.png','_s5_big.png','_s6_big.png']
           template_names=['大_s1_big.png','小_s1_small.png','小_s2_small.png','大_s3_big.png','小_s3_small.png','小_s4_small.png','大_s5_big.png','大_s6_big.png']
-          for name in template_names:
-            data=apk.read('assets/card_templates/'+name)
+          for suffix,name in zip(template_suffixes,template_names):
+            matches=[entry for entry in apk.namelist() if entry.startswith('assets/card_templates/') and entry.endswith(suffix)]
+            if len(matches)!=1: raise RuntimeError(f'Expected one saved template ending {suffix}, found {matches}')
+            data=apk.read(matches[0])
             (root/'app/src/main/assets/card_templates'/name).write_bytes(data)
             print(f'Restored saved cropped template {name}: {len(data)} bytes')
 
