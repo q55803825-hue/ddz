@@ -1,0 +1,13 @@
+name: DDZ v0.12.39 Build Probe
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'build-trigger-v01239.txt'
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm workflow is valid
+        run: echo "workflow parsed correctly"
