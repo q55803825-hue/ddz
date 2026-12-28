@@ -434,3 +434,9 @@ jobs:
           name: 斗地主记牌器-v0.12.34-APK及完整源码
           path: output/*
           if-no-files-found: error
+      - name: Upload single APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.34-单APK
+          path: output/DouDiZhuCounter-v0.12.34-debug.apk
+          if-no-files-found: error
