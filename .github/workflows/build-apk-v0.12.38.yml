@@ -1,0 +1,652 @@
+name: Build DouDiZhu APK v0.12.38
+# Rebuild trigger after fixing literal newline escaping in generated Kotlin source.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/build-apk-v0.12.38.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  workflow_preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm Actions runner starts
+        run: |
+          echo "v0.12.38 workflow parsed successfully"
+          echo "Commit: $GITHUB_SHA"
+
+  build:
+    needs: workflow_preflight
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Download saved v0.12.10 joker-template APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.10-APK
+          path: baseline-artifact
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: q55803825-hue/ddz
+          run-id: 52222047340
+      - name: Prepare 0.11.94 opponent recognition, three targeted Joker diagnostics and v0.12.38 panel
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASELINE_URL='https://raw.githubusercontent.com/q55803825-hue/ddz/511b9cf6c056d039fc6e9e6d7f2b364ab6b50e78/DouDiZhuCounter-v0.11.94-left-hand-extend-three-cards.zip'
+          for attempt in {1..6}; do
+            if curl --retry 2 --retry-all-errors --retry-delay 3 -fL "$BASELINE_URL" -o baseline.zip; then
+              break
+            fi
+            if [ "$attempt" -eq 6 ]; then
+              echo "Unable to download the 0.11.94 baseline after retries"
+              exit 1
+            fi
+            sleep $((attempt * 3))
+          done
+          unzip -q baseline.zip -d project
+          PROJECT_DIR="$(dirname "$(find project -type f -name settings.gradle.kts -print -quit)")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$PROJECT_DIR/app/src/main/assets/card_templates"
+          python3 -m pip install --user Pillow
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import urllib.request, sys, time
+          root=Path(sys.argv[1])
+          gradle=root/'app/build.gradle.kts'
+          t=gradle.read_text()
+          assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
+          gradle.write_text(t.replace('versionCode = 106','versionCode = 145').replace('versionName = "0.11.94"','versionName = "0.12.38"'))
+          # The home-screen title is hardcoded in this baseline; keep it identical to APK metadata.
+          main=root/'app/src/main/java/com/example/doudizhucounter/MainActivity.kt'
+          ms=main.read_text()
+          ms=ms.replace('斗地主记牌器 0.11.94','斗地主记牌器 0.12.38').replace('斗地主记牌器 0.12.37','斗地主记牌器 0.12.38')
+          main.write_text(ms)
+
+          # Restore the already-cropped six-session joker templates from the successful v0.12.10 APK artifact.
+          import zipfile
+          apk_candidates=list(Path('baseline-artifact').glob('*.apk'))
+          if len(apk_candidates)!=1: raise RuntimeError(f'Expected one saved baseline APK, found: {apk_candidates}')
+          apk=zipfile.ZipFile(apk_candidates[0])
+          template_suffixes=['_s1_big.png','_s1_small.png','_s2_small.png','_s3_big.png','_s3_small.png','_s4_small.png','_s5_big.png','_s6_big.png']
+          template_names=['大_s1_big.png','小_s1_small.png','小_s2_small.png','大_s3_big.png','小_s3_small.png','小_s4_small.png','大_s5_big.png','大_s6_big.png']
+          for suffix,name in zip(template_suffixes,template_names):
+            matches=[entry for entry in apk.namelist() if entry.startswith('assets/card_templates/') and entry.endswith(suffix)]
+            if len(matches)!=1: raise RuntimeError(f'Expected one saved template ending {suffix}, found {matches}')
+            data=apk.read(matches[0])
+            (root/'app/src/main/assets/card_templates'/name).write_bytes(data)
+            print(f'Restored saved cropped template {name}: {len(data)} bytes')
+
+          # Add the user's new real-game Joker card sample. The left vertical JOKER
+          # letters are colored (big joker); the right vertical JOKER letters are
+          # grayscale (small joker). Crop only the letter columns, never the artwork.
+          from urllib.request import urlopen
+          from io import BytesIO
+          sample_url='https://raw.githubusercontent.com/q55803825-hue/ddz/main/Screenshot_20261228_151943_com.huawei.photos.jpg'
+          sample_data=None
+          for attempt in range(1,7):
+            try:
+              with urlopen(sample_url,timeout=45) as response: sample_data=response.read()
+              break
+            except Exception:
+              if attempt==6: raise
+              time.sleep(attempt*2)
+          sample=Image.open(BytesIO(sample_data)).convert('RGB')
+          print(f'Loaded new Joker sample image: {sample.size}')
+          if sample.width < 1700 or sample.height < 700:
+            raise RuntimeError(f'Unexpected screenshot dimensions: {sample.size}')
+          # Screenshot is 1830x810. These two boxes isolate the printed vertical
+          # letter strips from the combined Joker card at the upper-right table.
+          crops={
+            '大_s7_big.png': (1297, 247, 1328, 375),
+            '小_s7_small.png': (1330, 247, 1364, 375),
+          }
+          for name,box in crops.items():
+            out=root/'app/src/main/assets/card_templates'/name
+            sample.crop(box).save(out,format='PNG')
+            print(f'Added new letter-only Joker template {name}: crop={box}, bytes={out.stat().st_size}')
+
+          # Dump the actual baseline recognizer and matcher declarations for safe integration.
+          for rel in (
+              'app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt',
+              'app/src/main/java/com/example/doudizhucounter/CardTemplateMatcher.kt',
+              'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
+          ):
+            f=root/rel
+            print('===== BASELINE FILE:',rel,'=====') 
+            if f.exists():
+              lines=f.read_text().splitlines()
+              if rel.endswith('CaptureService.kt'):
+                keys=('recognizeJokers','upperNow','lowerNow','recognizeSuits','refreshOverlay','remaining.getOrElse','cardPanelParams','cardPanel =','addView(row','alignCardPanelToHistoryTop','updateRecognizedCards','counter.addPlayed','makeRemaining','cardPanel = LinearLayout')
+                indexes=[i for i,line in enumerate(lines) if any(k in line for k in keys)]
+                shown=set()
+                for i in indexes:
+                  for n in range(max(0,i-12),min(len(lines),i+25)):
+                    if n not in shown: print(f'{n+1}: {lines[n]}'); shown.add(n)
+              else:
+                for n,line in enumerate(lines): print(f'{n+1}: {line}')
+            else:
+              print('FILE NOT FOUND')
+          # Opponents use the same ordered recognition pipeline as the original baseline.
+          # Opponent joker detection scans the full play zone; strict stacked-letter templates reject ordinary Q/K/J marks.
+          # The user's own-hand scan block above is not edited.
+          p=root/'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
+          s=p.read_text()
+          old='''            val upperNow = imageRecognizer.recognize(zones[0].second, 0.52f, 0.64f, 0.018f, false)
+                      val lowerNow = imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, false)'''
+          new='''            // Preserve baseline ordinary-rank recognition settings and template path.
+                      // Scan the complete opponent card-play area for the vertical JOKER letter columns.
+                      val upperJokerWidth = zones[0].second.width
+                      val upperJokerZone = Bitmap.createBitmap(zones[0].second, 0, 0, upperJokerWidth, zones[0].second.height)
+                      val upperJokers = try { imageRecognizer.recognizeJokers(upperJokerZone, true).take(2) } finally { upperJokerZone.recycle() }
+                      val upperOrdinary = imageRecognizer.recognize(zones[0].second, 0.52f, 0.64f, 0.018f, false, 1.0f, upperJokers.map { it.first })
+                      val upperNow = upperJokers.map { it.second } + upperOrdinary
+
+                      val lowerJokerWidth = zones[1].second.width
+                      val lowerJokerZone = Bitmap.createBitmap(zones[1].second, 0, 0, lowerJokerWidth, zones[1].second.height)
+                      val lowerJokers = try { imageRecognizer.recognizeJokers(lowerJokerZone, true).take(2) } finally { lowerJokerZone.recycle() }
+                      val lowerOrdinary = imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, false, 1.0f, lowerJokers.map { it.first })
+                      val lowerNow = lowerJokers.map { it.second } + lowerOrdinary'''
+          if old not in s:
+            raise RuntimeError('Could not find opponent recognition block in baseline')
+          s=s.replace(old,new)
+          # Keep the original suit scan intact. If a joker is present, the existing
+          # rank/suit size check safely disables suit-only highlighting for that play.
+          p.write_text(s)
+          print('Opponent recognition now returns jokers and ordinary ranks in ordered sequence; own-hand block untouched.')
+
+          # Opponent-only strict joker validation: a single tall Q/K/J component is NOT a joker.
+          # Own-hand recognizeJokers(jokerZone) keeps its original default behavior unchanged.
+          recognizer=root/'app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt'
+          rs=recognizer.read_text()
+          old_sig='fun recognizeJokers(source: Bitmap): List<Pair<Rect, String>> {'
+          new_sig='fun recognizeJokers(source: Bitmap, requireStackedLetters: Boolean = false): List<Pair<Rect, String>> {'
+          if old_sig not in rs: raise RuntimeError('recognizeJokers declaration not found')
+          rs=rs.replace(old_sig,new_sig,1)
+          old_groups='val groups = findJokerGroups(extractComponents(source, source.height), source.height)'
+          new_groups='val detectedGroups = findJokerGroups(extractComponents(source, source.height), source.height)\n        val groups = if (requireStackedLetters) detectedGroups.filter { it.size >= 4 }.sortedBy { group -> group.minOf { it.rect.left } } else detectedGroups'
+          if old_groups not in rs: raise RuntimeError('recognizeJokers group detection not found')
+          rs=rs.replace(old_groups,new_groups,1)
+          needle='redRatio >= 0.18f -> "大"'
+          if needle not in rs: raise RuntimeError('joker colour classification line not found')
+          rs=rs.replace(needle, 'redRatio >= 0.18f -> "大"', 1)
+          old_tol='val xTolerance = maxOf(8f, minOf(candidate.rect.width(), seed.rect.width()) * 0.90f)'
+          new_tol='val xTolerance = maxOf(3f, minOf(candidate.rect.width(), seed.rect.width()) * 0.55f)'
+          if old_tol not in rs: raise RuntimeError('joker column grouping tolerance not found')
+          rs=rs.replace(old_tol,new_tol,1)
+          recognizer.write_text(rs)
+          print('Opponent joker scan restores the original 0.12.27 vertical grouping, sorts paired joker columns left-to-right, and classifies each by the printed letter colour; own-hand defaults remain unchanged.')
+          # Add ONLY the three requested Joker diagnostics. No ordinary-card or own-hand logs.
+          # Each recognized opponent Joker group reports its bounds, ink ratio, template and final rank.
+          rs=recognizer.read_text()
+          rs=rs.replace('fun recognizeJokers(source: Bitmap, requireStackedLetters: Boolean = false): List<Pair<Rect, String>> {',
+                        'fun recognizeJokers(source: Bitmap, requireStackedLetters: Boolean = false, debugTag: String = ""): List<Pair<Rect, String>> {')
+          old_rank='''            rank?.let { Rect(left, top, right, bottom) to it }'''
+          new_rank='''            if (debugTag.isNotEmpty()) android.util.Log.i(debugTag, "group=($left,$top,$right,$bottom) parts=${group.size} redRatio=${"%.3f".format(java.util.Locale.US, redRatio)} totalInk=$totalInk template=$template final=$rank")
+                      rank?.let { Rect(left, top, right, bottom) to it }'''
+          if old_rank not in rs: raise RuntimeError('Joker rank return point not found for diagnostics')
+          rs=rs.replace(old_rank,new_rank,1)
+          recognizer.write_text(rs)
+
+          # Add narrowly scoped, change-triggered upper/lower diagnostic output.
+          p=root/'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
+          s=p.read_text()
+          if 'import android.util.Log' not in s:
+            s=s.replace('import android.view.ViewGroup','import android.view.ViewGroup\nimport android.util.Log',1)
+          s=s.replace('class CaptureService : Service() {', '''class CaptureService : Service() {
+              private var lastUpperJokerDiagnostic = ""
+              private var lastLowerJokerDiagnostic = ""
+              private var lastLowerJokerDiagnosticAt = 0L''',1)
+          s=s.replace('imageRecognizer.recognizeJokers(upperJokerZone, true).take(2)', 'imageRecognizer.recognizeJokers(upperJokerZone, true, "JOKER_UPPER_SMALL").take(2)',1)
+          s=s.replace('imageRecognizer.recognizeJokers(lowerJokerZone, true).take(2)', 'imageRecognizer.recognizeJokers(lowerJokerZone, true, "JOKER_LOWER_COLOR").take(2)',1)
+          upper_line='''            val upperNow = upperJokers.map { it.second } + upperOrdinary'''
+          upper_log='''                      val upperNow = upperJokers.map { it.second } + upperOrdinary
+                      val upperJokerState = upperJokers.joinToString(";") { "${it.second}@${it.first.left},${it.first.top},${it.first.right},${it.first.bottom}" }
+                      if (upperJokerState.isNotEmpty() && upperJokerState != lastUpperJokerDiagnostic) {
+                          Log.w("JOKER_UPPER_SMALL", "upper joker result=$upperJokerState count=${upperJokers.size}; ordinary=$upperOrdinary")
+                          lastUpperJokerDiagnostic = upperJokerState
+                      }'''
+          if upper_line not in s: raise RuntimeError('Upper result insertion point not found')
+          s=s.replace(upper_line,upper_log,1)
+          lower_line='''            val lowerNow = lowerJokers.map { it.second } + lowerOrdinary'''
+          lower_log='''                      val lowerNow = lowerJokers.map { it.second } + lowerOrdinary
+                      val lowerJokerState = lowerJokers.joinToString(";") { "${it.second}@${it.first.left},${it.first.top},${it.first.right},${it.first.bottom}" }
+                      val lowerDiagNow = android.os.SystemClock.uptimeMillis()
+                      if (lowerJokerState.isNotEmpty() || lowerDiagNow - lastLowerJokerDiagnosticAt >= 1500L) {
+                          Log.w("JOKER_LOWER_BOMB", "lower scan jokers=$lowerJokerState count=${lowerJokers.size}; ordinary=$lowerOrdinary; final=$lowerNow")
+                          lastLowerJokerDiagnosticAt = lowerDiagNow
+                          lastLowerJokerDiagnostic = lowerJokerState
+                      }'''
+          if lower_line not in s: raise RuntimeError('Lower result insertion point not found')
+          s=s.replace(lower_line,lower_log,1)
+          # Capture the lower-side stability/delta/addPlayed gate, but only when Jokers are involved.
+          # Locate the opponent addPlayed gate by its stable code fragment, not whitespace.
+          source_lines=s.splitlines()
+          gate_index=next((i for i,line in enumerate(source_lines) if 'if (delta.isNotEmpty() && delta.size <= 20 && counter.addPlayed(side, delta, deltaSuits)) {' in line), -1)
+          if gate_index < 0: raise RuntimeError('Opponent addPlayed gate not found for lower Joker diagnostics')
+          indent=source_lines[gate_index][:len(source_lines[gate_index])-len(source_lines[gate_index].lstrip())]
+          body=indent+'    '
+          new_gate_lines=[
+              indent+'val jokerDelta = delta.filter { it == "大" || it == "小" }',
+              indent+'val accepted = delta.isNotEmpty() && delta.size <= 20 && counter.addPlayed(side, delta, deltaSuits)',
+              indent+'if (side == "lower" && (jokerDelta.isNotEmpty() || now.any { it == "大" || it == "小" })) {',
+              body+'Log.w("JOKER_LOWER_BOMB", "lower stable=$nextStable now=$now old=$old delta=$delta deltaSuits=$deltaSuits accepted=$accepted; deltaSize=${delta.size}")',
+              indent+'}',
+              indent+'if (accepted) {',
+              body+'previous[side] = now; previousSuits[side] = currentSuits',
+              indent+'} else if (delta.isEmpty()) { previous[side] = now; previousSuits[side] = currentSuits }'
+          ]
+          source_lines[gate_index:gate_index+3]=new_gate_lines
+          s=chr(10).join(source_lines)+chr(10)
+          print('Generated CaptureService lines:', s.count(chr(10))+1, 'prefix:', repr(s[:140]))
+          p.write_text(s)
+          print('Added only three Joker diagnostic tags: JOKER_UPPER_SMALL, JOKER_LOWER_BOMB, JOKER_LOWER_COLOR. No ordinary-rank or own-hand diagnostics added.')
+
+          # Remaining-card panel: equal-width cells, right edge, small top/right/bottom insets.
+          s=s.replace('setPadding(dp(5), dp(5), dp(5), dp(5))','setPadding(dp(4), dp(4), dp(4), dp(4))',1)
+          s=s.replace('setBackgroundColor(0xB0080808.toInt())','setBackgroundColor(0xB0080808.toInt())')
+          s=s.replace('text = rank; textSize = 15f;','text = rank; textSize = 17f; includeFontPadding = false; gravity = Gravity.CENTER;')
+          s=s.replace('text = "4"; textSize = 15f;','text = "4"; textSize = 17f; includeFontPadding = false; gravity = Gravity.CENTER;')
+          s=s.replace('row.addView(rankView, LinearLayout.LayoutParams(dp(25), dp(19)))','row.addView(rankView, LinearLayout.LayoutParams(0, dp(18), 1f))')
+          s=s.replace('row.addView(countView, LinearLayout.LayoutParams(dp(22), dp(19)))','row.addView(countView, LinearLayout.LayoutParams(0, dp(18), 1f))')
+          s=s.replace('cardPanel?.addView(row)','cardPanel?.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))',1)
+          s=s.replace('WindowManager.LayoutParams(dp(60), WindowManager.LayoutParams.WRAP_CONTENT,','WindowManager.LayoutParams(dp(76), WindowManager.LayoutParams.WRAP_CONTENT,')
+          s=s.replace('''            gravity = Gravity.BOTTOM or Gravity.LEFT
+                      x = dp(2)
+                      y = 0
+                      alpha = 0.76f''','''            gravity = Gravity.TOP or Gravity.RIGHT
+                      x = 0
+                      y = 0
+                      alpha = 0.80f''')
+          # Keep the panel on the far right; align its bottom edge with the history bar top.
+          s=s.replace('alpha = 0.76f','alpha = 0.80f')
+          # Update remaining counts and highlight unseen Jokers/bombs.
+          source_lines=s.splitlines()
+          count_index=next((i for i,line in enumerate(source_lines) if 'val count = state.remaining.getOrElse(i) { 0 }' in line),-1)
+          if count_index < 0: raise RuntimeError('Could not find remaining-count refresh line')
+          indent=source_lines[count_index][:len(source_lines[count_index])-len(source_lines[count_index].lstrip())]
+          deeper=indent+'    '
+          panel_lines=[
+              indent+'val count = state.remaining.getOrElse(i) { 0 }',
+              indent+'(row.getChildAt(1) as? TextView)?.text = count.toString()',
+              indent+'val rank = (row.getChildAt(0) as? TextView)?.text?.toString().orEmpty()',
+              indent+'val jokerRows = (0 until rows.childCount).mapNotNull { index -> rows.getChildAt(index) as? LinearLayout }',
+              deeper+'.filter { (it.getChildAt(0) as? TextView)?.text?.toString() in listOf("大", "小") }',
+              indent+'val bothJokersUnseen = jokerRows.size == 2 && jokerRows.all { (it.getChildAt(1) as? TextView)?.text?.toString() == "1" }',
+              indent+'val highlight = count == 4 || (rank in listOf("大", "小") && bothJokersUnseen)',
+              indent+'val tint = if (highlight) 0xFF39FF14.toInt() else Color.WHITE',
+              indent+'(row.getChildAt(0) as? TextView)?.setTextColor(tint)',
+              indent+'(row.getChildAt(1) as? TextView)?.setTextColor(tint)'
+          ]
+          source_lines[count_index:count_index+2]=panel_lines
+          s=chr(10).join(source_lines)+chr(10)
+
+          # Replace alignment method by locating its declaration and next method, independent of whitespace.
+          align_start=s.find('    private fun alignCardPanelToHistoryTop() {')
+          if align_start < 0: raise RuntimeError('Could not find card panel alignment function')
+          align_end=s.find('    private fun ', align_start + 10)
+          if align_end < 0: raise RuntimeError('Could not find method after card panel alignment function')
+          new_align='''    private fun alignCardPanelToHistoryTop() {
+                  val bar = historyBar ?: return
+                  val panel = cardPanel ?: return
+                  val params = cardPanelParams ?: return
+                  val manager = windowManager ?: return
+                  val density = resources.displayMetrics.density
+                  fun dp(v: Int) = (v * density).toInt()
+                  val barLocation = IntArray(2)
+                  val panelLocation = IntArray(2)
+                  bar.getLocationOnScreen(barLocation)
+                  panel.getLocationOnScreen(panelLocation)
+                  val targetHeight = (barLocation[1] - panelLocation[1]).coerceAtLeast(dp(1))
+                  if (params.height != targetHeight || params.y != 0) {
+                      params.height = targetHeight
+                      params.y = 0
+                      try { manager.updateViewLayout(panel, params) } catch (_: Exception) {}
+                  }
+              }
+
+          '''
+          s=s[:align_start]+new_align+s[align_end:]
+          p.write_text(s)
+          print('Prepared v0.12.38 with 0.11.94 baseline overlay opacity restored.')
+          PY
+      - name: Rebuild six opponent-only Joker templates and correct the three Joker cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          from urllib.request import urlopen
+          from io import BytesIO
+          import sys, time, re
+          root=Path(sys.argv[1])
+          assets=root/'app/src/main/assets'
+          # The prior 0.12.29 sample pair was in the shared bank. Remove it so
+          # these six new real-game samples cannot alter the user's own-hand path.
+          for name in ('大_s7_big.png','小_s7_small.png'):
+              (assets/'card_templates'/name).unlink(missing_ok=True)
+          opponent_dir=assets/'opponent_joker_templates'
+          opponent_dir.mkdir(parents=True,exist_ok=True)
+          samples=[
+            'Screenshot_20261225_151034_www.yifuzhiming126.cn.jpg',
+            'Screenshot_20261225_160531_www.yifuzhiming126.cn.jpg',
+            'Screenshot_20261225_221519_www.yifuzhiming126.cn.jpg',
+            'Screenshot_20261225_221543_www.yifuzhiming126.cn.jpg',
+            'Screenshot_20261225_221958_www.yifuzhiming126.cn.jpg',
+            'Screenshot_20261228_151943_com.huawei.photos.jpg',
+          ]
+          boxes={'大':(1297,247,1328,375),'小':(1330,247,1364,375)}
+          for n,filename in enumerate(samples,1):
+              url='https://raw.githubusercontent.com/q55803825-hue/ddz/main/'+filename
+              data=None
+              for attempt in range(1,7):
+                  try:
+                      with urlopen(url,timeout=45) as response: data=response.read()
+                      break
+                  except Exception:
+                      if attempt==6: raise
+                      time.sleep(attempt*2)
+              image=Image.open(BytesIO(data)).convert('RGB')
+              print('sample',n,filename,image.size)
+              if image.width<1700 or image.height<700:
+                  raise RuntimeError('unexpected screenshot size '+filename+str(image.size))
+              for rank,box in boxes.items():
+                  crop=image.crop(box)
+                  pix=list(crop.getdata())
+                  red=sum(1 for r,g,b in pix if r>85 and r>g*1.10 and r>b*1.08)
+                  dark=sum(1 for r,g,b in pix if (r+g+b)//3<145)
+                  if max(red,dark)<20:
+                      raise RuntimeError('empty Joker crop '+filename+' '+rank)
+                  out=opponent_dir/(rank+'_real'+str(n).zfill(2)+'.png')
+                  crop.save(out,format='PNG')
+                  print('template',out.name,'red',red,'dark',dark,'bytes',out.stat().st_size)
+          if len(list(opponent_dir.glob('*.png')))!=12:
+              raise RuntimeError('expected 12 opponent Joker templates')
+
+          # Add a separate matcher bank for opponent samples. The original
+          # card_templates bank remains the only bank used by the player's hand.
+          matcher=root/'app/src/main/java/com/example/doudizhucounter/CardTemplateMatcher.kt'
+          ms=matcher.read_text()
+          decl='private val templates: List<Template>'
+          if decl not in ms: raise RuntimeError('matcher templates property missing')
+          ms=ms.replace(decl,decl+'\n    private val opponentJokerTemplates: List<Template>',1)
+          init_needle='''        require(templates.any { it.rank == "K" } && templates.any { it.rank == "3" }) {
+              "Card template bank incomplete: K/3 templates are required"
+          }'''
+          init_add=init_needle+'''
+          opponentJokerTemplates = (context.assets.list("opponent_joker_templates") ?: emptyArray<String>()).mapNotNull { name ->
+              val rank = name.substringBefore('_')
+              if (rank !in setOf("大", "小")) return@mapNotNull null
+              try {
+                  val bitmap = context.assets.open("opponent_joker_templates/$name").use {
+                      android.graphics.BitmapFactory.decodeStream(it)
+                  } ?: return@mapNotNull null
+                  val normalized = normalize(bitmap)
+                  bitmap.recycle()
+                  if (normalized.pixels.count { it != 0 } < 5) null else Template(rank, normalized)
+              } catch (_: Exception) { null }
+          }
+          require(opponentJokerTemplates.any { it.rank == "大" } && opponentJokerTemplates.any { it.rank == "小" }) {
+              "Opponent Joker sample bank incomplete"
+          }'''
+          if init_needle not in ms: raise RuntimeError('matcher init insertion point missing')
+          ms=ms.replace(init_needle,init_add,1)
+          method_marker='    private fun normalize(source: Bitmap): Normalized {'
+          method='''    /** Uses only the six real-game samples reserved for opponent Joker detection. */
+              fun matchOpponentJoker(glyph: Bitmap): String? {
+                  if (opponentJokerTemplates.isEmpty()) return null
+                  val candidate = normalize(glyph)
+                  val scores = opponentJokerTemplates.groupBy { it.rank }.mapValues { (_, variants) ->
+                      variants.maxOf { similarity(candidate.pixels, it.normalized.pixels) }
+                  }.toList().sortedByDescending { it.second }
+                  val best = scores.firstOrNull() ?: return null
+                  if (best.second < 0.20f) return null
+                  return when {
+                      candidate.redRatio >= 0.20f -> "大"
+                      candidate.redRatio < 0.10f -> "小"
+                      else -> best.first
+                  }
+              }
+
+          '''
+          if method_marker not in ms: raise RuntimeError('matcher normalize marker missing')
+          ms=ms.replace(method_marker,method+method_marker,1)
+          matcher.write_text(ms)
+
+          # Restore 0.12.29 grouping for the player's own hand. Opponents get
+          # a separate column detector and component-mask-only color calculation.
+          recognizer=root/'app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt'
+          rs=recognizer.read_text()
+          rs=rs.replace('val xTolerance = maxOf(3f, minOf(candidate.rect.width(), seed.rect.width()) * 0.55f)',
+                        'val xTolerance = maxOf(3f, minOf(candidate.rect.width(), seed.rect.width()) * 0.90f)',1)
+          start=rs.index('    fun recognizeJokers(')
+          end=rs.index('    fun recognizeSuits(',start)
+          new_fn='''    fun recognizeJokers(
+                  source: Bitmap,
+                  requireStackedLetters: Boolean = false,
+                  useOpponentSamples: Boolean = false,
+                  debugTag: String = ""
+              ): List<Pair<Rect, String>> {
+                  if (source.width < 2 || source.height < 2) return emptyList()
+                  val groups = if (requireStackedLetters) findOpponentJokerColumns(source)
+                      else findJokerGroups(extractComponents(source, source.height), source.height).take(2)
+                  return groups.mapNotNull { group ->
+                      val left = group.minOf { it.rect.left }
+                      val top = group.minOf { it.rect.top }
+                      val right = group.maxOf { it.rect.right }
+                      val bottom = group.maxOf { it.rect.bottom }
+                      val width = (right-left).coerceAtLeast(1)
+                      val height = (bottom-top).coerceAtLeast(1)
+                      val glyph = IntArray(width*height)
+                      var redInk=0
+                      var totalInk=0
+                      group.forEach { part ->
+                          val pw=part.rect.width()
+                          val ph=part.rect.height()
+                          val pixels=IntArray(pw*ph)
+                          source.getPixels(pixels,0,pw,part.rect.left,part.rect.top,pw,ph)
+                          for (y in 0 until ph) for (x in 0 until pw) {
+                              val i=y*pw+x
+                              val value=part.pixels[i]
+                              if (value==0) continue
+                              glyph[(part.rect.top-top+y)*width+part.rect.left-left+x]=value
+                              if (requireStackedLetters) {
+                                  val c=pixels[i]
+                                  val r=Color.red(c); val g=Color.green(c); val b=Color.blue(c)
+                                  totalInk++
+                                  if (r>85 && r>g*1.10f && r>b*1.08f) redInk++
+                              }
+                          }
+                      }
+                      val redRatio: Float
+                      val inkCount: Int
+                      if (requireStackedLetters) {
+                          inkCount=totalInk
+                          redRatio=if(totalInk==0) 0f else redInk.toFloat()/totalInk
+                      } else {
+                          // Keep the original 0.12.29 own-hand color test unchanged.
+                          val pixels=IntArray(width*height)
+                          source.getPixels(pixels,0,width,left,top,width,height)
+                          var red=0; var ink=0
+                          for (c in pixels) {
+                              val r=Color.red(c); val g=Color.green(c); val b=Color.blue(c)
+                              val lum=(r+g+b)/3
+                              val isRed=r>85 && r>g*1.10f && r>b*1.08f
+                              if (isRed || lum<132) ink++
+                              if (isRed) red++
+                          }
+                          inkCount=ink
+                          redRatio=if(ink==0) 0f else red.toFloat()/ink
+                      }
+                      val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+                      val colors=IntArray(glyph.size) { i -> when(glyph[i]) { 2->Color.RED; 1->Color.BLACK; else->Color.WHITE } }
+                      bitmap.setPixels(colors,0,width,0,0,width,height)
+                      val template=try {
+                          if(useOpponentSamples) matcher.matchOpponentJoker(bitmap) else matcher.matchJoker(bitmap)
+                      } finally { bitmap.recycle() }
+                      val rank=when {
+                          redRatio>=0.18f -> "大"
+                          redRatio<=0.08f && inkCount>0 -> "小"
+                          else -> template
+                      }
+                      if(debugTag.isNotEmpty()) android.util.Log.i(debugTag,
+                          "bounds="+left+","+top+","+right+","+bottom+" parts="+group.size+
+                          " redRatio="+redRatio+" ink="+inkCount+" sample="+template+" final="+rank)
+                      rank?.let { Rect(left,top,right,bottom) to it }
+                  }.sortedBy { it.first.left }.take(if(requireStackedLetters) 2 else Int.MAX_VALUE)
+              }
+
+              /** Group only the narrow, vertically stacked JOKER letter columns. */
+              private fun findOpponentJokerColumns(source: Bitmap): List<List<Component>> {
+                  val components=extractComponents(source,source.height).sortedBy { it.rect.centerX() }
+                  val columns=mutableListOf<MutableList<Component>>()
+                  for(part in components) {
+                      val l=part.rect.left; val r=part.rect.right
+                      val w=part.rect.width().coerceAtLeast(1)
+                      val index=columns.indexOfFirst { existing ->
+                          val el=existing.minOf { it.rect.left }
+                          val er=existing.maxOf { it.rect.right }
+                          val ew=(er-el).coerceAtLeast(1)
+                          val overlap=(minOf(r,er)-maxOf(l,el)).coerceAtLeast(0)
+                          val minW=minOf(w,ew).coerceAtLeast(1)
+                          val center=existing.map { it.rect.centerX() }.average().toFloat()
+                          val tolerance=maxOf(4f,minOf(w,ew)*0.55f)
+                          overlap.toFloat()/minW>=0.22f || kotlin.math.abs(part.rect.centerX()-center)<=tolerance
+                      }
+                      if(index>=0) columns[index].add(part) else columns.add(mutableListOf(part))
+                  }
+                  return columns.map { it.distinct().sortedBy { p -> p.rect.top } }
+                      .filter { group ->
+                          val left=group.minOf { it.rect.left }; val right=group.maxOf { it.rect.right }
+                          val top=group.minOf { it.rect.top }; val bottom=group.maxOf { it.rect.bottom }
+                          val width=(right-left).coerceAtLeast(1); val height=(bottom-top).coerceAtLeast(1)
+                          val stacked=group.size>=3 && height>=maxOf(42f,source.height*0.30f) && width<=height*0.50f
+                          val connected=group.size==1 && height>=source.height*0.62f && width<=height*0.34f
+                          stacked || connected
+                      }
+                      .sortedWith(compareByDescending<List<Component>> { it.size }
+                          .thenByDescending { g -> g.maxOf { it.rect.bottom }-g.minOf { it.rect.top } })
+                      .take(2)
+                      .sortedBy { it.minOf { p -> p.rect.left } }
+              }
+
+          '''
+          rs=rs[:start]+new_fn+rs[end:]
+          recognizer.write_text(rs)
+
+          # The user-facing log dialog reads SharedPreferences, not Logcat.
+          # Write only the three requested Joker diagnostics plus existing bottom-card logs.
+          p=root/'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
+          s=p.read_text()
+          helper='''    private val lastInAppJokerLogs = mutableMapOf<String, String>()
+              private fun jokerRecognitionLog(key: String, message: String) {
+                  if (lastInAppJokerLogs[key] == message) return
+                  lastInAppJokerLogs[key] = message
+                  val prefs = getSharedPreferences("own_hand_debug", MODE_PRIVATE)
+                  val stamp = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+                  val old = prefs.getString("lines", "") ?: ""
+                  val lines = (old.lines().filter { it.isNotBlank() } + stamp + "  " + message).takeLast(120)
+                  prefs.edit().putString("lines", lines.joinToString("\\\\n")).apply()
+              }
+
+          '''
+          marker='    override fun onCreate() {'
+          if marker not in s: raise RuntimeError('CaptureService onCreate marker missing')
+          s=s.replace(marker,helper+marker,1)
+          s=s.replace('imageRecognizer.recognizeJokers(upperJokerZone, true, "JOKER_UPPER_SMALL").take(2)',
+                      'imageRecognizer.recognizeJokers(upperJokerZone, requireStackedLetters = true, useOpponentSamples = true, debugTag = "JOKER_UPPER_SMALL")',1)
+          s=s.replace('imageRecognizer.recognizeJokers(lowerJokerZone, true, "JOKER_LOWER_COLOR").take(2)',
+                      'imageRecognizer.recognizeJokers(lowerJokerZone, requireStackedLetters = true, useOpponentSamples = true, debugTag = "JOKER_LOWER_COLOR")',1)
+          # Replace upper scan log block with a line in the in-app log.
+          upper_pattern=r'if \(upperJokerState\.isNotEmpty\(\) && upperJokerState != lastUpperJokerDiagnostic\) \{.*?lastUpperJokerDiagnostic = upperJokerState\s*\}'
+          upper_repl='''if (upperJokerState != lastUpperJokerDiagnostic) {
+                          jokerRecognitionLog("upper-small", "上家小王诊断：王牌识别=" + upperJokerState +
+                              "；王牌数量=" + upperJokers.size + "；最终出牌=" + upperNow)
+                          lastUpperJokerDiagnostic = upperJokerState
+                      }'''
+          s,n=re.subn(upper_pattern,upper_repl,s,count=1,flags=re.S)
+          if n!=1: raise RuntimeError('could not replace upper in-app diagnostic block')
+          lower_pattern=r'if \(lowerJokerState\.isNotEmpty\(\) \|\| lowerDiagNow - lastLowerJokerDiagnosticAt >= 1500L\) \{.*?lastLowerJokerDiagnostic = lowerJokerState\s*\}'
+          lower_repl='''if (lowerJokerState != lastLowerJokerDiagnostic) {
+                          if (lowerJokers.size >= 2) jokerRecognitionLog("lower-bomb-scan",
+                              "下家王炸诊断：识别到两列王牌=" + lowerJokerState + "；最终出牌=" + lowerNow)
+                          if (lowerJokers.any { it.second == "小" }) jokerRecognitionLog("lower-small-color",
+                              "下家小王颜色诊断：识别=" + lowerJokerState + "；最终出牌=" + lowerNow)
+                          lastLowerJokerDiagnostic = lowerJokerState
+                          lastLowerJokerDiagnosticAt = lowerDiagNow
+                      }'''
+          s,n=re.subn(lower_pattern,lower_repl,s,count=1,flags=re.S)
+          if n!=1: raise RuntimeError('could not replace lower in-app diagnostic block')
+          accepted='''val accepted = delta.isNotEmpty() && delta.size <= 20 && counter.addPlayed(side, delta, deltaSuits)'''
+          if accepted not in s: raise RuntimeError('addPlayed accepted line missing')
+          s=s.replace(accepted,'''val jokerBefore = counter.viewState()
+                      val accepted = delta.isNotEmpty() && delta.size <= 20 && counter.addPlayed(side, delta, deltaSuits)
+                      val jokerAfter = counter.viewState()
+                      if (side == "upper" && jokerDelta.isNotEmpty()) {
+                          jokerRecognitionLog("upper-small-ledger", "上家小王记账诊断：当前=" + now +
+                              "；原记录=" + old + "；新增=" + delta + "；记账成功=" + accepted)
+                      }''',1)
+          # Replace the old Logcat-only lower ledger line with an in-app entry containing both Joker counts.
+          lower_log_pattern=r'Log\.w\("JOKER_LOWER_BOMB", "lower stable=.*?"\)'
+          lower_log_repl='''val jokerLabel = if (jokerDelta.contains("大") && jokerDelta.contains("小")) "下家王炸记账诊断" else "下家小王扣牌诊断"
+                          jokerRecognitionLog("lower-ledger-" + jokerLabel,
+                              jokerLabel + "：稳定帧=" + nextStable + "；当前=" + now + "；原记录=" + old +
+                              "；新增=" + delta + "；记账成功=" + accepted +
+                              "；大王余牌=" + jokerBefore.remaining.getOrElse(0) { 0 } + "→" + jokerAfter.remaining.getOrElse(0) { 0 } +
+                              "；小王余牌=" + jokerBefore.remaining.getOrElse(1) { 0 } + "→" + jokerAfter.remaining.getOrElse(1) { 0 })'''
+          s,n=re.subn(lower_log_pattern,lower_log_repl,s,count=1)
+          if n!=1: raise RuntimeError('could not replace lower Logcat-only ledger line')
+          s=s.replace('底牌翻开识别日志','识别日志').replace('底牌识别日志','识别日志')
+          s=s.replace('日志仅用于底牌翻开后的三张牌识别结果；不写入手牌、扣牌、重置或异常日志。','日志记录底牌识别及三种指定的大小王诊断，不记录普通牌日志。')
+          s=s.replace('之后只写底牌识别日志','之后写入底牌和三种指定大小王诊断')
+          p.write_text(s)
+          main=root/'app/src/main/java/com/example/doudizhucounter/MainActivity.kt'
+          mt=main.read_text().replace('底牌翻开识别日志','识别日志').replace('底牌识别日志','识别日志')
+          mt=mt.replace('日志仅记录底牌翻开后点数与花色识别是否成功及识别结果，可查看、复制和清空。','日志记录底牌识别及上家小王、下家王炸、下家小王扣牌三种诊断，可查看、复制和清空。')
+          main.write_text(mt)
+          print('Six screenshot templates installed; opponent detector and in-app Joker diagnostics patched.')
+          PY
+
+      - name: Build APK
+        run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
+      - name: Verify and stage APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p output
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/apk-badging.txt
+          grep -q "versionName='0.12.38'" output/apk-badging.txt
+          grep -q "versionCode='145'" output/apk-badging.txt
+          cp "$APK" output/DouDiZhuCounter-v0.12.38-debug.apk
+          cd "$PROJECT_DIR/.."
+          zip -qr "$GITHUB_WORKSPACE/output/DouDiZhuCounter-v0.12.38-source.zip" "$(basename "$PROJECT_DIR")"
+          cd "$GITHUB_WORKSPACE"
+          printf '%s\n' '0.12.38: v0.12.29 opponent baseline; six real-game Joker samples isolated for opponents; corrected separate-column detection and glyph-mask color; three Joker diagnostics visible in the in-app log.' > output/CHANGELOG-v0.12.38.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.38-APK及完整源码
+          path: output/
+          if-no-files-found: error
