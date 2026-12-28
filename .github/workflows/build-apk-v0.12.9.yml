@@ -32,7 +32,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fL 'https://raw.githubusercontent.com/q55803825-hue/ddz/511b9cf6c056d039fc6e9e6d7f2b364ab6b50e78/DouDiZhuCounter-v0.11.94-left-hand-extend-three-cards.zip' -o baseline.zip
+          BASELINE_URL='https://raw.githubusercontent.com/q55803825-hue/ddz/511b9cf6c056d039fc6e9e6d7f2b364ab6b50e78/DouDiZhuCounter-v0.11.94-left-hand-extend-three-cards.zip'
+          for attempt in {1..6}; do
+            if curl --retry 2 --retry-all-errors --retry-delay 3 -fL "$BASELINE_URL" -o baseline.zip; then
+              break
+            fi
+            if [ "$attempt" -eq 6 ]; then
+              echo "Unable to download the 0.11.94 baseline after retries"
+              exit 1
+            fi
+            sleep $((attempt * 3))
+          done
           unzip -q baseline.zip -d project
           PROJECT_DIR="$(dirname "$(find project -type f -name settings.gradle.kts -print -quit)")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
