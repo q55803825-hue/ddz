@@ -37,6 +37,7 @@ jobs:
           PROJECT_DIR="$(dirname "$(find project -type f -name settings.gradle.kts -print -quit)")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           mkdir -p "$PROJECT_DIR/app/src/main/assets/card_templates"
+          python3 -m pip install --user Pillow
           python3 - "$PROJECT_DIR" <<'PY'
           from pathlib import Path
           from PIL import Image
@@ -70,7 +71,7 @@ jobs:
             crop.save(asset/f'{rank}_{name}.png')
             print(f'Template {name}: {crop.size}')
           
-          # Opponent recognition: preserve the 0.11.94 ordinary-rank path and
+          # Print exact baseline APIs so template integration is implemented against the real code.\n          recognizer=root/'app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt'\n          capture=root/'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'\n          for f in (recognizer,capture):\n            print('--- SOURCE INSPECTION:',f.name,'---')\n            lines=f.read_text().splitlines()\n            keys=('recognizeJokers','findJokerGroups','extractComponents','upperNow','lowerNow','recognizeSuits','refreshOverlay','remaining.getOrElse')\n            indexes=[i for i,line in enumerate(lines) if any(k in line for k in keys)]\n            shown=set()\n            for i in indexes:\n              for n in range(max(0,i-8),min(len(lines),i+18)):\n                if n not in shown: print(f'{n+1}: {lines[n]}'); shown.add(n)\n          # Opponent recognition: preserve the 0.11.94 ordinary-rank path and
           # add separately matched vertical JOKER templates at the edge of each seat.
           p=root/'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
           s=p.read_text()
