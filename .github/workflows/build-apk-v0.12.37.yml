@@ -13,7 +13,16 @@ permissions:
   actions: read
 
 jobs:
+  workflow_preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm Actions runner starts
+        run: |
+          echo "v0.12.37 workflow parsed successfully"
+          echo "Commit: $GITHUB_SHA"
+
   build:
+    needs: workflow_preflight
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-java@v5
