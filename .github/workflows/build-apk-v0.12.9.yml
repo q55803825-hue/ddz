@@ -167,6 +167,13 @@ jobs:
           p.write_text(s)
           print('Prepared v0.12.12 with ordered opponent joker recognition and evenly spaced remaining-card cells.')
           PY
+      - name: Export baseline recognition source for inspection
+        shell: bash
+        run: |
+          mkdir -p baseline-source
+          cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt" baseline-source/
+          cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt" baseline-source/
+          cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardTemplateMatcher.kt" baseline-source/
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
       - name: Verify and stage APK
@@ -182,4 +189,10 @@ jobs:
         with:
           name: 斗地主记牌器-v0.12.12-APK
           path: output/DouDiZhuCounter-v0.12.12-debug.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baseline-0.11.94-recognition-source
+          path: baseline-source/
           if-no-files-found: error
