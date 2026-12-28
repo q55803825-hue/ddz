@@ -353,8 +353,20 @@ jobs:
           echo "$BADGING" | grep -q "versionCode='139'"
           echo "$BADGING" | grep -q "versionName='0.12.32'"
           cp "$APK" output/DouDiZhuCounter-v0.12.32-debug.apk
+          (cd "$PROJECT_DIR" && zip -qr "$GITHUB_WORKSPACE/output/DouDiZhuCounter-v0.12.32-source.zip" . -x '*/build/*' '*/.gradle/*')
+          cat > output/修改记录-v0.12.32.md <<'EOF'
+          # v0.12.32 修改记录
+          - 基线：v0.12.29 的识别方案、牌样板和界面布局。
+          - 版本：versionName 0.12.32，versionCode 139。
+          - 上下家王牌检测仅在 opponentStrict 模式使用更宽容的竖排字母分组。
+          - 同一横向字母列的碎片合并，避免一张小王重复记成大小。
+          - 上下家仍各自独立识别；普通牌识别参数不变。
+          - 自己手牌调用保留原有默认识别路径与分组阈值。
+          - 编译后校验 APK 内部版本号和签名。
+          EOF
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.32-APK
-          path: output/DouDiZhuCounter-v0.12.32-debug.apk
+          name: 斗地主记牌器-v0.12.32-APK及完整源码
+          path: output/*
           if-no-files-found: error
+          retention-days: 90
