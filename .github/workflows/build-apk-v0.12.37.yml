@@ -201,7 +201,7 @@ jobs:
           p=root/'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
           s=p.read_text()
           if 'import android.util.Log' not in s:
-            s=s.replace('import android.view.ViewGroup','import android.view.ViewGroup\\nimport android.util.Log',1)
+            s=s.replace('import android.view.ViewGroup','import android.view.ViewGroup\nimport android.util.Log',1)
           s=s.replace('class CaptureService : Service() {', '''class CaptureService : Service() {
               private var lastUpperJokerDiagnostic = ""
               private var lastLowerJokerDiagnostic = ""
