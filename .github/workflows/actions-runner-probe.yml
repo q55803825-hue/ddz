@@ -1,0 +1,16 @@
+name: Actions runner probe
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/actions-runner-probe.yml'
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prove GitHub Actions can schedule a runner
+        run: |
+          echo "runner ok"
+          echo "commit=$GITHUB_SHA"
