@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - '.github/workflows/build-apk-v0.12.39.yml'
+      - 'build-trigger-v01239.txt'
 permissions:
   contents: read
   actions: read
