@@ -223,7 +223,7 @@ jobs:
           # Opponent-only isolation fix: tighten x grouping, merge fragments only
           # when horizontal ink bounds overlap, and classify glyph ink only.
           rs=recognizer.read_text()
-          old_tol='val xTolerance = maxOf(14f, minOf(candidate.rect.width(), seed.rect.width()) * 0.90f)'
+          old_tol='val xTolerance = maxOf(8f, minOf(candidate.rect.width(), seed.rect.width()) * 0.90f)'
           new_tol='val xTolerance = maxOf(14f, minOf(candidate.rect.width(), seed.rect.width()) * 0.90f)'
           if old_tol not in rs: raise RuntimeError('Joker x-column tolerance not found')
           rs=rs.replace(old_tol,new_tol,1)
