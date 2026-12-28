@@ -247,16 +247,16 @@ jobs:
           if marker not in rs: raise RuntimeError('recognizeSuits insertion point not found')
           rs=rs.replace(marker,helper+marker,1)
           old_colour='''            val sourcePixels = IntArray(width * height)
-                      source.getPixels(sourcePixels, 0, width, left, top, width, height)
-                      var redInk = 0
-                      var totalInk = 0
-                      for (pixel in sourcePixels) {
-                          val r = Color.red(pixel); val g = Color.green(pixel); val b = Color.blue(pixel)
-                          val luminance = (r + g + b) / 3
-                          val isRedInk = r > 85 && r > g * 1.10f && r > b * 1.08f
-                          if (isRedInk || luminance < 132) totalInk++
-                          if (isRedInk) redInk++
-                      }'''
+            source.getPixels(sourcePixels, 0, width, left, top, width, height)
+            var redInk = 0
+            var totalInk = 0
+            for (pixel in sourcePixels) {
+                val r = Color.red(pixel); val g = Color.green(pixel); val b = Color.blue(pixel)
+                val luminance = (r + g + b) / 3
+                val isRedInk = r > 85 && r > g * 1.10f && r > b * 1.08f
+                if (isRedInk || luminance < 132) totalInk++
+                if (isRedInk) redInk++
+            }'''
           new_colour='''            var redInk = 0
                       var totalInk = 0
                       for (part in group) {
