@@ -1,5 +1,6 @@
 name: Build DouDiZhu APK v0.12.35
 # Retry build trigger: 2026-12-29
+# Rebuild after opponent joker colour-priority correction: 2026-12-29
 
 on:
   workflow_dispatch:
