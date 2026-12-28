@@ -1,12 +1,12 @@
-name: Build DouDiZhu APK v0.12.9
+name: Build DouDiZhu APK v0.12.10
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - feature/v0.12.9-overlay-from-0.11.94
+      - feature/v0.12.10-overlay-from-0.11.94
     paths:
-      - '.github/workflows/build-apk-v0.12.9.yml'
+      - '.github/workflows/build-apk-v0.12.10.yml'
 
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare baseline, six real-game joker templates and v0.12.9 changes
+      - name: Prepare baseline, six real-game joker templates and v0.12.10 changes
         shell: bash
         run: |
           set -euo pipefail
@@ -46,7 +46,7 @@ jobs:
           gradle=root/'app/build.gradle.kts'
           t=gradle.read_text()
           assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
-          gradle.write_text(t.replace('versionCode = 106','versionCode = 116').replace('versionName = "0.11.94"','versionName = "0.12.9"'))
+          gradle.write_text(t.replace('versionCode = 106','versionCode = 117').replace('versionName = "0.11.94"','versionName = "0.12.10"'))
 
           # These are crops of ONLY the vertical JOKER letters, not the illustration.
           samples=[
@@ -92,28 +92,23 @@ jobs:
                 for n,line in enumerate(lines): print(f'{n+1}: {line}')
             else:
               print('FILE NOT FOUND')
-          # Opponent recognition: preserve the 0.11.94 ordinary-rank path and
-          # add separately matched vertical JOKER templates at the edge of each seat.
+          # Opponents use the recognizer's template-first path (detectJokers=true).
+          # The user's own-hand code above is intentionally untouched.
           p=root/'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
           s=p.read_text()
           old='''            val upperNow = imageRecognizer.recognize(zones[0].second, 0.52f, 0.64f, 0.018f, false)
                       val lowerNow = imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, false)'''
-          new='''            val upperZone = zones[0].second
-                      val lowerZone = zones[1].second
-                      val upperOrdinary = imageRecognizer.recognize(upperZone, 0.52f, 0.64f, 0.018f, false)
-                      val lowerOrdinary = imageRecognizer.recognize(lowerZone, 0.52f, 0.64f, 0.018f, false)
-                      val upperJokers = imageRecognizer.recognizeJokers(upperZone).map { it.second }
-                      val lowerJokers = imageRecognizer.recognizeJokers(lowerZone).map { it.second }
-                      // Upper seat's cards extend inward from the left; lower seat's from the right.
-                      val upperNow = upperJokers + upperOrdinary
-                      val lowerNow = lowerOrdinary + lowerJokers'''
+          new='''            val upperNow = imageRecognizer.recognize(zones[0].second, 0.52f, 0.64f, 0.018f, true)
+                      val lowerNow = imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, true)'''
           if old not in s:
             raise RuntimeError('Could not find opponent recognition block in baseline')
           s=s.replace(old,new)
-          # Keep suit alignment safe when a joker is present; joker has no suit.
+          # A joker has no suit; do not let suit indices drift when one is present.
           s=s.replace('''            val upperSuits = imageRecognizer.recognizeSuits(zones[0].second)
-                      val lowerSuits = imageRecognizer.recognizeSuits(zones[1].second)''','''            val upperSuits = if (upperJokers.isEmpty()) imageRecognizer.recognizeSuits(upperZone) else emptyList()
-                      val lowerSuits = if (lowerJokers.isEmpty()) imageRecognizer.recognizeSuits(lowerZone) else emptyList()''')
+                      val lowerSuits = imageRecognizer.recognizeSuits(zones[1].second)''','''            val upperSuits = if (upperNow.any { it == "大" || it == "小" }) emptyList() else imageRecognizer.recognizeSuits(zones[0].second)
+                      val lowerSuits = if (lowerNow.any { it == "大" || it == "小" }) emptyList() else imageRecognizer.recognizeSuits(zones[1].second)''')
+          p.write_text(s)
+          print('Opponent seats now use template-first Joker recognition; own-hand code unchanged.')
           # Layout: right edge, top edge, 17sp, mildly transparent.
           s=s.replace('setBackgroundColor(0xB0080808.toInt())','setBackgroundColor(0xA6080808.toInt())',1)
           s=s.replace('text = rank; textSize = 15f;','text = rank; textSize = 17f;')
@@ -143,7 +138,7 @@ jobs:
             raise RuntimeError('Could not find remaining-count refresh block')
           s=s.replace(old,new)
           p.write_text(s)
-          print('Prepared v0.12.9 with eight letter-only template crops.')
+          print('Prepared v0.12.10 with eight letter-only template crops.')
           PY
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
@@ -155,9 +150,9 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" output/DouDiZhuCounter-v0.12.9-debug.apk
+          cp "$APK" output/DouDiZhuCounter-v0.12.10-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.9-APK
-          path: output/DouDiZhuCounter-v0.12.9-debug.apk
+          name: 斗地主记牌器-v0.12.10-APK
+          path: output/DouDiZhuCounter-v0.12.10-debug.apk
           if-no-files-found: error
