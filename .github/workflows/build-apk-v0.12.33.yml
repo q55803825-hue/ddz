@@ -7,7 +7,7 @@ on:
       - main
       - feature/v0.12.33-fix-opponent-joker-columns
     paths:
-      - '.github/workflows/build-apk-v0.12.33.yml'
+      - '.github/workflows/**'
 
 permissions:
   contents: read
