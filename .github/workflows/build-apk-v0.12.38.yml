@@ -645,24 +645,24 @@ jobs:
           root=Path(sys.argv[1])
           p=root/'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
           s=p.read_text()
-          s=s.replace('import android.util.Log\\n','')
-          s=re.sub(r'\\n\\s*private var lastUpperJokerDiagnostic = ""\\s*\\n\\s*private var lastLowerJokerDiagnostic = ""\\s*\\n\\s*private var lastLowerJokerDiagnosticAt = 0L', '', s)
-          s=re.sub(r'\\n\\s*private val lastInAppJokerLogs = mutableMapOf<String, String>\\(\\)\\s*private fun jokerRecognitionLog\\(key: String, message: String\\) \\{.*?prefs\\.edit\\(\\)\\.putString\\("lines", lines\\.joinToString\\("\\\\n"\\)\\)\\.apply\\(\\)\\s*\\}', '', s, flags=re.S)
-          s=re.sub(r'\\n\\s*val upperJokerState = upperJokers\\.joinToString.*?lastUpperJokerDiagnostic = upperJokerState\\s*\\}', '', s, flags=re.S)
-          s=re.sub(r'\\n\\s*val lowerJokerState = lowerJokers\\.joinToString.*?lastLowerJokerDiagnosticAt = lowerDiagNow\\s*\\}', '', s, flags=re.S)
-          s=re.sub(r'^\\s*val jokerDelta = delta\\.filter.*\\n', '', s, flags=re.M)
-          s=re.sub(r'^\\s*val jokerBefore = counter\\.viewState\\(\\)\\s*\\n', '', s, flags=re.M)
-          s=re.sub(r'^\\s*val jokerAfter = counter\\.viewState\\(\\)\\s*\\n', '', s, flags=re.M)
-          s=re.sub(r'\\n\\s*if \\(side == "upper" && jokerDelta\\.isNotEmpty\\(\\)\\) \\{.*?\\n\\s*\\}', '', s, flags=re.S)
-          s=re.sub(r'\\n\\s*val jokerLabel = if \\(jokerDelta.*?jokerRecognitionLog\\(.*?\\)\\s*', '\\n', s, flags=re.S)
+          s=s.replace('import android.util.Log\n','')
+          s=re.sub(r'\n\s*private var lastUpperJokerDiagnostic = ""\s*\n\s*private var lastLowerJokerDiagnostic = ""\s*\n\s*private var lastLowerJokerDiagnosticAt = 0L', '', s)
+          s=re.sub(r'\n\s*private val lastInAppJokerLogs = mutableMapOf<String, String>\(\)\s*private fun jokerRecognitionLog\(key: String, message: String\) \{.*?prefs\.edit\(\)\.putString\("lines", lines\.joinToString\("\\n"\)\)\.apply\(\)\s*\}', '', s, flags=re.S)
+          s=re.sub(r'\n\s*val upperJokerState = upperJokers\.joinToString.*?lastUpperJokerDiagnostic = upperJokerState\s*\}', '', s, flags=re.S)
+          s=re.sub(r'\n\s*val lowerJokerState = lowerJokers\.joinToString.*?lastLowerJokerDiagnosticAt = lowerDiagNow\s*\}', '', s, flags=re.S)
+          s=re.sub(r'^\s*val jokerDelta = delta\.filter.*\n', '', s, flags=re.M)
+          s=re.sub(r'^\s*val jokerBefore = counter\.viewState\(\)\s*\n', '', s, flags=re.M)
+          s=re.sub(r'^\s*val jokerAfter = counter\.viewState\(\)\s*\n', '', s, flags=re.M)
+          s=re.sub(r'\n\s*if \(side == "upper" && jokerDelta\.isNotEmpty\(\)\) \{.*?\n\s*\}', '', s, flags=re.S)
+          s=re.sub(r'\n\s*if \(side == "lower" && \(jokerDelta.*?\n\s*\}', '', s, flags=re.S)
           s=s.replace('useOpponentSamples = true, debugTag = "JOKER_UPPER_SMALL"', 'useOpponentSamples = true')
           s=s.replace('useOpponentSamples = true, debugTag = "JOKER_LOWER_COLOR"', 'useOpponentSamples = true')
           p.write_text(s)
 
           r=root/'app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt'
           rs=r.read_text()
-          rs=rs.replace('                  debugTag: String = ""\\n', '')
-          rs=re.sub(r'\\n\\s*if\\(debugTag\\.isNotEmpty\\(\\)\\) android\\.util\\.Log\\.i\\(debugTag,.*?final="\\+rank\\)', '', rs, flags=re.S)
+          rs=rs.replace('                  debugTag: String = ""\n', '')
+          rs=re.sub(r'\n\s*if\(debugTag\.isNotEmpty\(\)\) android\.util\.Log\.i\(debugTag,.*?final="\+rank\)', '', rs, flags=re.S)
           r.write_text(rs)
 
           m=root/'app/src/main/java/com/example/doudizhucounter/MainActivity.kt'
@@ -672,9 +672,8 @@ jobs:
           mt=mt.replace('日志记录底牌和三种指定大小王诊断','日志仅记录底牌识别信息')
           m.write_text(mt)
 
-          # Fail the build if opponent diagnostic logging remains in generated Kotlin.
           all_text=p.read_text()+rs
-          forbidden=['jokerRecognitionLog','JOKER_UPPER_SMALL','JOKER_LOWER_BOMB','JOKER_LOWER_COLOR','debugTag']
+          forbidden=['jokerRecognitionLog','JOKER_UPPER_SMALL','JOKER_LOWER_BOMB','JOKER_LOWER_COLOR','debugTag','jokerDelta','jokerBefore','jokerAfter']
           remaining=[x for x in forbidden if x in all_text]
           if remaining: raise RuntimeError('Opponent diagnostic logging still present: '+str(remaining))
           print('Opponent Joker diagnostics removed. Only the pre-existing bottom-card recognition log remains.')
