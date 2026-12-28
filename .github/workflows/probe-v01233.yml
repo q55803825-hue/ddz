@@ -1,5 +1,5 @@
 name: Actions dispatch diagnostic v0.12.33
-# Validate the corrected v0.12.33 workflow syntax
+# Validate the corrected v0.12.33 workflow syntax (pass 2)
 on:
   push:
     branches:
