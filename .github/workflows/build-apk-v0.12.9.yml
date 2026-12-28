@@ -1,4 +1,4 @@
-name: Build DouDiZhu APK v0.12.15
+name: Build DouDiZhu APK v0.12.16
 
 on:
   workflow_dispatch:
@@ -28,7 +28,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare baseline, strict opponent joker scan and v0.12.15 overlay fixes
+      - name: Prepare baseline, strict opponent joker scan and v0.12.16 right-side panel fixes
         shell: bash
         run: |
           set -euo pipefail
@@ -56,7 +56,7 @@ jobs:
           gradle=root/'app/build.gradle.kts'
           t=gradle.read_text()
           assert 'versionCode = 106' in t and 'versionName = "0.11.94"' in t
-          gradle.write_text(t.replace('versionCode = 106','versionCode = 122').replace('versionName = "0.11.94"','versionName = "0.12.15"'))
+          gradle.write_text(t.replace('versionCode = 106','versionCode = 123').replace('versionName = "0.11.94"','versionName = "0.12.16"'))
 
           # These are crops of ONLY the vertical JOKER letters, not the illustration.
           samples=[
@@ -158,7 +158,7 @@ jobs:
 
           # Remaining-card panel: equal-width cells, right edge, small top/right/bottom insets.
           s=s.replace('setPadding(dp(5), dp(5), dp(5), dp(5))','setPadding(dp(4), dp(4), dp(4), dp(4))',1)
-          s=s.replace('setBackgroundColor(0x70080808.toInt())','setBackgroundColor(0x60080808.toInt())',1)
+          s=s.replace('setBackgroundColor(0xB0080808.toInt())','setBackgroundColor(0x60080808.toInt())')
           s=s.replace('text = rank; textSize = 15f;','text = rank; textSize = 17f;')
           s=s.replace('text = "4"; textSize = 15f;','text = "4"; textSize = 17f;')
           s=s.replace('row.addView(rankView, LinearLayout.LayoutParams(dp(25), dp(19)))','row.addView(rankView, LinearLayout.LayoutParams(0, dp(22), 1f))')
@@ -168,11 +168,12 @@ jobs:
           s=s.replace('''            gravity = Gravity.BOTTOM or Gravity.LEFT
                       x = dp(2)
                       y = 0
-                      alpha = 0.55f''','''            gravity = Gravity.TOP or Gravity.RIGHT
+                      alpha = 0.76f''','''            gravity = Gravity.BOTTOM or Gravity.RIGHT
                       x = dp(4)
                       y = 0
                       alpha = 0.40f''')
-          # Pin the panel to the top edge; prevent history alignment from moving it down.
+          # Keep the panel on the far right; align its bottom edge with the history bar top.
+          s=s.replace('alpha = 0.76f','alpha = 0.40f')
           old='''            val count = state.remaining.getOrElse(i) { 0 }
                       (row.getChildAt(1) as? TextView)?.text = count.toString()'''
           new='''            val count = state.remaining.getOrElse(i) { 0 }
@@ -206,9 +207,9 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output
-          cp "$APK" output/DouDiZhuCounter-v0.12.15-debug.apk
+          cp "$APK" output/DouDiZhuCounter-v0.12.16-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.15-APK
+          name: 斗地主记牌器-v0.12.16-APK
           path: output/DouDiZhuCounter-v0.12.15-debug.apk
           if-no-files-found: error
