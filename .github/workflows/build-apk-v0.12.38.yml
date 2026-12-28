@@ -7,7 +7,7 @@ on:
     branches:
       - main
     paths:
-      - '.github/workflows/build-apk-v0.12.39.yml'
+      - '.github/workflows/build-apk-v0.12.38.yml'
 
 permissions:
   contents: read
