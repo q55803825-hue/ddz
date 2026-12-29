@@ -221,7 +221,7 @@ cs=cs.replace(
  1)
 cs=cs.replace(
  'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0',
- 'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0',
+ 'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0\n                lastUpperSmallJokerLogMessage = ""',
  1)
 
 for stale in ("jokerRecognitionLog","bottomRecognitionLog","lastUpperJokerDiagnostic","lastLowerJokerDiagnostic","lastInAppJokerLogs"):
@@ -323,7 +323,7 @@ cs=cs.replace(
  1)
 cs=cs.replace(
  'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0',
- 'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0',
+ 'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0\n                lastUpperSmallJokerLogMessage = ""',
  1)
 
 for stale in ("jokerRecognitionLog","bottomRecognitionLog","lastUpperJokerDiagnostic","lastLowerJokerDiagnostic","lastInAppJokerLogs"):
