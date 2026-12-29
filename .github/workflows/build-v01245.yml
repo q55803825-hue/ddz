@@ -87,6 +87,15 @@ jobs:
           cp tools/patch_v01245.py output/source/
           cp joker-crops-v0.12.45-preview.png output/source/
           cp "$PROJECT_DIR/app/src/main/assets/opponent_joker_templates/manifest.json" output/source/
+          for file in \
+            Screenshot_20261225_151034_www.yifuzhiming126.cn.jpg \
+            Screenshot_20261225_160531_www.yifuzhiming126.cn.jpg \
+            Screenshot_20261225_221543_www.yifuzhiming126.cn.jpg \
+            Screenshot_20261225_221958_www.yifuzhiming126.cn.jpg \
+            Screenshot_20261229_025452_com.huawei.photos.jpg \
+            Screenshot_20261229_025545_com.huawei.photos.jpg; do
+            cp "$file" output/source/reference_screenshots/
+          done
           printf '%s\n' \
             'Base: exact v0.12.38 source, versionCode 145.' \
             'Opponent Joker recognition: fixed coordinate crops of only the vertical JOKER letter columns from the six approved real-game screenshots.' \
