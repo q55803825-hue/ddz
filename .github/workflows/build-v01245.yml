@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/build-v01245.yml"
+      - "tools/patch_v01245.py"
   workflow_dispatch:
 
 permissions:
@@ -75,7 +76,7 @@ jobs:
           APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
-          mkdir -p output/apk output/source
+          mkdir -p output/apk output/source/reference_screenshots
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/source/apk-badging.txt
           grep -q "versionName='0.12.45'" output/source/apk-badging.txt
           grep -q "versionCode='152'" output/source/apk-badging.txt
