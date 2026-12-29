@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/build-v01245.yml"
       - "tools/patch_v01245.py"
+      - "tools/patch_v01245.py"
   workflow_dispatch:
 
 permissions:
