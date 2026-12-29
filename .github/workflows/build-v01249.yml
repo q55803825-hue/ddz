@@ -1,4 +1,4 @@
-name: DDZ v0.12.49 fixed opponent Joker letter crops
+name: DDZ v0.12.49 APK
 
 on:
   push:
@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout repository and six approved screenshots
+      - name: Checkout repository and approved gameplay screenshots
         uses: actions/checkout@v4
 
       - name: Set up Java 17
@@ -39,19 +39,19 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Download exact v0.12.38 baseline artifact
+      - name: Download verified v0.12.48 source artifact
         uses: actions/download-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.38-APK及完整源码
+          name: 斗地主记牌器-v0.12.48-完整源码及六张字母样板
           path: baseline
           repository: q55803825-hue/ddz
-          run-id: 52402470634
+          run-id: 52478914672
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract v0.12.38 source and install Pillow
+      - name: Extract source and install image tooling
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find baseline -type f -name '*v0.12.38-source.zip' -print -quit)"
+          SOURCE_ZIP="$(find baseline -type f -name '*v0.12.48-source.zip' -print -quit)"
           test -n "$SOURCE_ZIP"
           mkdir -p project
           unzip -q "$SOURCE_ZIP" -d project
@@ -60,17 +60,19 @@ jobs:
           echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
           python3 -m pip install --user Pillow
 
-      - name: Apply six-image letter-only Joker patch
+      - name: Apply bottom-log and lower Wang-zha fix
         run: |
           set -euo pipefail
           python3 tools/patch_v01249.py "$PROJECT_DIR"
-          test -s "$PROJECT_DIR/app/src/main/assets/opponent_joker_templates/manifest.json"
-          test -s joker-crops-v0.12.49-preview.png
+          grep -q 'versionName = "0.12.49"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 156' "$PROJECT_DIR/app/build.gradle.kts"
+          test -s "$PROJECT_DIR/app/src/main/assets/opponent_joker_templates/lower-wangzha-big.png"
+          test -s "$PROJECT_DIR/app/src/main/assets/opponent_joker_templates/lower-wangzha-small.png"
 
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
 
-      - name: Verify APK and prepare separate artifacts
+      - name: Verify APK and prepare delivery
         run: |
           set -euo pipefail
           APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
@@ -81,31 +83,22 @@ jobs:
           grep -q "versionName='0.12.49'" output/source/apk-badging.txt
           grep -q "versionCode='156'" output/source/apk-badging.txt
           cp "$APK" output/apk/DouDiZhuCounter-v0.12.49.apk
+          cp tools/patch_v01249.py output/source/
+          cp Screenshot_20261228_151943_com.huawei.photos.jpg output/source/reference_screenshots/
+          cp "$PROJECT_DIR/app/src/main/assets/opponent_joker_templates/lower-wangzha-big.png" output/source/
+          cp "$PROJECT_DIR/app/src/main/assets/opponent_joker_templates/lower-wangzha-small.png" output/source/
+          cp "$PROJECT_DIR/app/src/main/assets/opponent_joker_templates/manifest.json" output/source/ 2>/dev/null || true
           cd "$(dirname "$PROJECT_DIR")"
           zip -qr "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.49-source.zip" "$(basename "$PROJECT_DIR")"
           cd "$GITHUB_WORKSPACE"
-          cp tools/patch_v01249.py output/source/
-          cp joker-crops-v0.12.49-preview.png output/source/
-          cp "$PROJECT_DIR/app/src/main/assets/opponent_joker_templates/manifest.json" output/source/
-          for file in \
-            Screenshot_20261225_151034_www.yifuzhiming126.cn.jpg \
-            Screenshot_20261225_160531_www.yifuzhiming126.cn.jpg \
-            Screenshot_20261225_221543_www.yifuzhiming126.cn.jpg \
-            Screenshot_20261225_221958_www.yifuzhiming126.cn.jpg \
-            Screenshot_20261229_025452_com.huawei.photos.jpg \
-            Screenshot_20261229_025545_com.huawei.photos.jpg; do
-            cp "$file" output/source/reference_screenshots/
-          done
           printf '%s\n' \
-            'Base: exact v0.12.38 source, versionCode 145.' \
-            'Opponent Joker recognition: fixed coordinate crops of only the vertical JOKER letter columns from the six approved real-game screenshots.' \
-            'Upper player: left-side letter columns. Lower player: right-side letter columns. Red letters=Big Joker; black/white letters=Small Joker.' \
-            'The complete five-letter glyph must match the real-game letter-only sample bank; ordinary ranks and artwork cannot trigger Joker recognition.' \
-            'Own-hand Joker recognition and ordinary-rank recognition retain the v0.12.38 paths.' \
-            'In-app log: only after an upper-player Small Joker or Wang-zha is accepted by the ledger.' \
+            'Base: verified v0.12.48 source; versionName 0.12.49, versionCode 156.' \
+            'Log: only three bottom cards; each newly recognized rank+suit is logged once, with remaining-card progress.' \
+            'Opponent Joker fix: lower player scans both calibrated vertical letter columns from the lower Wang-zha screenshot.' \
+            'Own-hand recognition and ordinary-rank recognition retain the verified v0.12.48 implementation.' \
             > output/source/CHANGELOG-v0.12.49.txt
 
-      - name: Upload APK only
+      - name: Upload standalone APK
         uses: actions/upload-artifact@v4
         with:
           name: 斗地主记牌器-v0.12.49-单独APK
@@ -113,10 +106,10 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Upload complete source and crop samples separately
+      - name: Upload complete source and reference files
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.49-完整源码及六张字母样板
+          name: 斗地主记牌器-v0.12.49-完整源码及样板
           path: output/source/
           if-no-files-found: error
           retention-days: 90
