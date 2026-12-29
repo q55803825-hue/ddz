@@ -65,7 +65,7 @@ jobs:
       - name: Apply source patch
         run: |
           python3 tools/patch_v01239.py "$PROJECT_DIR"
-          echo "Source patch applied; starting v0.12.39 build."
+          echo "Source patch applied; building v0.12.39 with cleaned diagnostics."
 
       - name: Build debug APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
