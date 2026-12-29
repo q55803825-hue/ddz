@@ -18,17 +18,18 @@ if a >= 0:
         raise RuntimeError("Joker log helper end not found")
     s = s[:a] + s[b:]
 
-a = s.find("            val upperJokerState = upperJokers.joinToString")
+# Remove only diagnostic output; preserve both upper/lower recognition declarations.
+a = s.find("            val upperJokerState =")
+b = s.find("            val lowerJokerWidth =", a)
+if a < 0 or b < 0:
+    raise RuntimeError("Upper Joker diagnostic boundaries not found")
+s = s[:a] + s[b:]
+
+a = s.find("            val lowerJokerState =")
 b = s.find("            // 不再扫描三个头像上方的地主标识。", a)
 if a < 0 or b < 0:
-    raise RuntimeError("Opponent Joker diagnostic section not found")
-replacement = """            val lowerJokerWidth = zones[1].second.width
-            val lowerJokerZone = Bitmap.createBitmap(zones[1].second, 0, 0, lowerJokerWidth, zones[1].second.height)
-            val lowerJokers = try { imageRecognizer.recognizeJokers(lowerJokerZone, requireStackedLetters = true) } finally { lowerJokerZone.recycle() }
-            val lowerOrdinary = imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, false, 1.0f, lowerJokers.map { it.first })
-            val lowerNow = lowerJokers.map { it.second } + lowerOrdinary
-"""
-s = s[:a] + replacement + s[b:]
+    raise RuntimeError("Lower Joker diagnostic boundaries not found")
+s = s[:a] + s[b:]
 
 a = s.find("                    val jokerDelta = delta.filter")
 b = s.find("                    if (accepted) {", a)
