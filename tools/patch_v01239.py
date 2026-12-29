@@ -30,6 +30,12 @@ if a < 0 or b < 0:
     raise RuntimeError("Joker ledger diagnostics block not found")
 s = s[:a] + "                    val accepted = delta.isNotEmpty() && delta.size <= 20 && counter.addPlayed(side, delta, deltaSuits)\n" + s[b:]
 
+a = s.find("            val upperJokerState = upperJokers.joinToString")
+b = s.find("            // 不再扫描三个头像上方的地主标识。", a)
+if a < 0 or b < 0:
+    raise RuntimeError("Opponent Joker diagnostic section not found")
+s = s[:a] + "            val lowerNow = lowerJokers.map { it.second } + lowerOrdinary\\n" + s[b:]
+
 s = s.replace('requireStackedLetters = true, useOpponentSamples = true, debugTag = "JOKER_UPPER_SMALL"', "requireStackedLetters = true")
 s = s.replace('requireStackedLetters = true, useOpponentSamples = true, debugTag = "JOKER_LOWER_COLOR"', "requireStackedLetters = true")
 s = s.replace("requireStackedLetters = true, useOpponentSamples = true", "requireStackedLetters = true")
