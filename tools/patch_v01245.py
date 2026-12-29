@@ -147,7 +147,110 @@ logger='''    // Log only after an upper-player Small Joker is accepted by the l
 cs=cs[:a]+logger+cs[b:]
 
 # Remove bottom-card diagnostic writes, without touching bottom-card recognition.
-cs,removed=re.subn(r'^\\s*bottomRecognitionLog\\(".*?"\\)\\s*$','',cs,flags=re.M)
+cs,removed=re.subn(r'^\s*bottomRecognitionLog\(".*?"\)\s*,'',cs,flags=re.M)
+if removed!=3: raise RuntimeError(f"Expected 3 bottom log calls, removed {removed}")
+
+# Replace broad whole-zone Joker detection with only the calibrated letter strips.
+pattern=r'            // Opponent ranks continue using the dedicated image recognizer\..*?(?=            // 不再扫描三个头像上方的地主标识)'
+replacement='''            val upperZoneLeft = (full.width * 0.245f).toInt()
+            val upperZoneTop = (full.height * 0.245f).toInt()
+            val upperJokers = recognizeFixedOpponentJokers(full, "upper", upperZoneLeft, upperZoneTop)
+            val upperOrdinary = imageRecognizer.recognize(zones[0].second, 0.52f, 0.64f, 0.018f, false, 1.0f, upperJokers.map { it.first })
+            val upperNow = upperJokers.map { it.second } + upperOrdinary
+
+            val lowerZoneLeft = (full.width * 0.495f).toInt()
+            val lowerZoneTop = (full.height * 0.245f).toInt()
+            val lowerJokers = recognizeFixedOpponentJokers(full, "lower", lowerZoneLeft, lowerZoneTop)
+            val lowerOrdinary = imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, false, 1.0f, lowerJokers.map { it.first })
+            val lowerNow = lowerJokers.map { it.second } + lowerOrdinary
+'''
+cs,n=re.subn(pattern,replacement,cs,count=1,flags=re.S)
+if n!=1: raise RuntimeError("Could not replace the v0.12.38 upper/lower Joker scan block")
+
+anchor="    private fun resetForNewDealAtBidding() {"
+helper='''    /**
+     * Crop only the vertical JOKER letter strips at the six screenshot-calibrated
+     * coordinates. The complete glyph must match the letter-only sample bank.
+     */
+    private fun recognizeFixedOpponentJokers(
+        full: Bitmap,
+        side: String,
+        zoneLeft: Int,
+        zoneTop: Int
+    ): List<Pair<Rect, String>> {
+        val columns = if (side == "upper") {
+            listOf(0.2574f to 0.2743f, 0.2750f to 0.2918f)
+        } else {
+            listOf(0.7077f to 0.7240f, 0.7268f to 0.7443f)
+        }
+        val top = (full.height * 0.2988f).toInt()
+        val bottom = (full.height * 0.4585f).toInt()
+        val result = mutableListOf<Pair<Rect, String>>()
+        for ((leftFraction, rightFraction) in columns) {
+            val left = (full.width * leftFraction).toInt().coerceIn(0, full.width - 1)
+            val right = (full.width * rightFraction).toInt().coerceIn(left + 1, full.width)
+            val safeTop = top.coerceIn(0, full.height - 1)
+            val safeBottom = bottom.coerceIn(safeTop + 1, full.height)
+            val glyph = Bitmap.createBitmap(full, left, safeTop, right - left, safeBottom - safeTop)
+            val rank = try { imageRecognizer.recognizeOpponentJokerGlyph(glyph) } finally { glyph.recycle() }
+            if (rank != null) {
+                result.add(Rect(left-zoneLeft, safeTop-zoneTop, right-zoneLeft, safeBottom-zoneTop) to rank)
+            }
+        }
+        return result.sortedBy { it.first.left }
+    }
+
+'''
+if anchor not in cs: raise RuntimeError("Reset insertion point missing")
+cs=cs.replace(anchor,helper+anchor,1)
+
+# One log after successful ledger acceptance, only for an upper Small Joker.
+start=cs.find("                    val jokerDelta = delta.filter")
+end=cs.find("                    if (accepted) {",start)
+if start<0 or end<0: raise RuntimeError("Old Joker ledger diagnostics missing")
+ledger='''                    val accepted = delta.isNotEmpty() && delta.size <= 20 && counter.addPlayed(side, delta, deltaSuits)
+                    if (side == "upper" && accepted && delta.contains("小")) {
+                        upperSmallJokerLog(if (delta.contains("大")) "上家出王炸（大王+小王）" else "上家出小王")
+                    }
+'''
+cs=cs[:start]+ledger+cs[end:]
+
+cs=cs.replace(
+ 'if (emptyFrames >= 3) { previous[side] = emptyList(); previousSuits[side] = emptyList(); previous.remove(candidateKey); previous.remove(stableKey) }',
+ 'if (emptyFrames >= 3) { previous[side] = emptyList(); previousSuits[side] = emptyList(); previous.remove(candidateKey); previous.remove(stableKey); if (side == "upper") lastUpperSmallJokerLogMessage = "" }',
+ 1)
+cs=cs.replace(
+ 'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0',
+ 'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0\n                lastUpperSmallJokerLogMessage = ""',
+ 1)
+
+for stale in ("jokerRecognitionLog","bottomRecognitionLog","lastUpperJokerDiagnostic","lastLowerJokerDiagnostic","lastInAppJokerLogs"):
+    if stale in cs: raise RuntimeError(f"Stale diagnostic reference remains: {stale}")
+if "imageRecognizer.recognizeJokers(jokerZone).take(2)" not in cs:
+    raise RuntimeError("Own-hand Joker path changed unexpectedly")
+capture.write_text(cs,encoding="utf-8")
+
+main=project/"app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+m=main.read_text(encoding="utf-8")
+m=m.replace("斗地主记牌器 0.12.38","斗地主记牌器 0.12.45",1)
+m=m.replace(
+ "日志记录底牌识别及上家小王、下家王炸、下家小王扣牌三种诊断，可查看、复制和清空。",
+ "日志只记录上家实际出小王后的记账结果，可查看、复制和清空。")
+main.write_text(m,encoding="utf-8")
+
+# Guard the untouched recognition paths and fixed crop calls.
+final_cs=capture.read_text(encoding="utf-8")
+assert 'imageRecognizer.recognize(zones[0].second, 0.52f, 0.64f, 0.018f, false' in final_cs
+assert 'imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, false' in final_cs
+assert 'imageRecognizer.recognizeJokers(jokerZone).take(2)' in final_cs
+assert 'recognizeFixedOpponentJokers(full, "upper"' in final_cs
+assert 'recognizeFixedOpponentJokers(full, "lower"' in final_cs
+assert 'side == "upper" && accepted && delta.contains("小")' in final_cs
+print("Patched exact v0.12.38 baseline to v0.12.45 / versionCode 152.")
+print("Upper/lower opponents now crop only fixed vertical JOKER letter strips; red=Big, black/white=Small.")
+print("Ordinary rank recognition and own-hand recognition remain unchanged.")
+print("Logs only after an upper Small Joker or Wang-zha is accepted by the ledger.")
+,'',cs,flags=re.M)
 if removed!=3: raise RuntimeError(f"Expected 3 bottom log calls, removed {removed}")
 
 # Replace broad whole-zone Joker detection with only the calibrated letter strips.
