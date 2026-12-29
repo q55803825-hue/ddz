@@ -92,7 +92,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set +e
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          sdk_status=${PIPESTATUS[1]}
+          set -e
+          test "$sdk_status" -eq 0
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Build and verify APK
         shell: bash
