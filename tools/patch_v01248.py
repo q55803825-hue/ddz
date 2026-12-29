@@ -101,13 +101,20 @@ end=ms.find("    private fun normalize(",start)
 if start<0 or end<0: raise RuntimeError("Opponent Joker matcher not found")
 new_method='''    fun matchOpponentJoker(glyph: Bitmap): String? {
         if (opponentJokerTemplates.isEmpty()) return null
+        // Reject empty table felt/background before template matching.
+        val raw = IntArray(glyph.width * glyph.height)
+        glyph.getPixels(raw, 0, glyph.width, 0, 0, glyph.width, glyph.height)
+        val brightFace = raw.count { c ->
+            (android.graphics.Color.red(c) + android.graphics.Color.green(c) + android.graphics.Color.blue(c)) / 3 >= 180
+        }.toFloat() / raw.size.coerceAtLeast(1)
+        if (brightFace < 0.35f) return null
         val candidate = normalize(glyph)
         val bestShape = opponentJokerTemplates.maxOfOrNull {
             similarity(candidate.pixels, it.normalized.pixels)
         } ?: return null
         val inkCount = candidate.pixels.count { it != 0 }
-        // A complete five-letter vertical JOKER strip must match the real-game samples.
-        if (bestShape < 0.68f || inkCount < 45) return null
+        // Require a strong match of the complete five-letter vertical JOKER strip.
+        if (bestShape < 0.72f || inkCount < 65) return null
         return when {
             candidate.redRatio >= 0.22f -> "大"
             candidate.redRatio <= 0.08f -> "小"
@@ -182,7 +189,9 @@ helper='''    /**
         val columns = if (side == "upper") {
             listOf(0.2590f to 0.2705f, 0.2765f to 0.2885f)
         } else {
-            listOf(0.7098f to 0.7219f, 0.7290f to 0.7410f)
+            // Six approved screenshots show only one lower-player Joker letter strip.
+            // The left candidate is empty felt and must never be classified as a card.
+            listOf(0.7290f to 0.7410f)
         }
         val top = (full.height * 0.3098f).toInt()
         val bottom = (full.height * 0.4415f).toInt()
@@ -248,6 +257,6 @@ assert 'recognizeFixedOpponentJokers(full, "upper"' in final_cs
 assert 'recognizeFixedOpponentJokers(full, "lower"' in final_cs
 assert 'side == "upper" && accepted && delta.contains("小")' in final_cs
 print("Patched exact v0.12.38 baseline to v0.12.48 / versionCode 155.")
-print("Upper/lower opponents now crop only fixed vertical JOKER letter strips; red=Big, black/white=Small.")
+print("Lower opponent scans only its verified right-side letter strip; empty table felt is rejected before matching.")
 print("Ordinary rank recognition and own-hand recognition remain unchanged.")
 print("Logs only after an upper Small Joker or Wang-zha is accepted by the ledger.")
