@@ -46,6 +46,9 @@ helper = '''    // The in-app log is reserved exclusively for the three bottom c
 s = s[:start] + helper + s[end:]
 s = s.replace('                lastUpperSmallJokerLogMessage = ""\n',
               '                loggedBottomCards.clear()\n                lastBottomProgressMessage = ""\n', 1)
+s = s.replace('; if (side == "upper") lastUpperSmallJokerLogMessage = ""', '', 1)
+s = s.replace('''                        upperSmallJokerLog(if (delta.contains("大")) "上家出王炸（大王+小王）" else "上家出小王")
+''', '', 1)
 s = s.replace('''                        bottomRecognitionPending = true
                         val success = cachedBottomRanks.size == 3 && cachedBottomSuits.size == 3
 ''', '''                        bottomRecognitionPending = true
