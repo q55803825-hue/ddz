@@ -151,7 +151,9 @@ cs,removed=re.subn(r'^\s*bottomRecognitionLog\(".*?"\)\s*$', '', cs, flags=re.M)
 if removed!=3: raise RuntimeError(f"Expected 3 bottom log calls, removed {removed}")
 
 # Replace broad whole-zone Joker detection with only the calibrated letter strips.
-pattern=r'            // Opponent ranks continue using the dedicated image recognizer\..*?(?=            // 不再扫描三个头像上方的地主标识)'
+start=cs.find("            // Opponent ranks continue using the dedicated image recognizer.")
+end=cs.find("            // 不再扫描三个头像上方的地主标识", start)
+if start < 0 or end < 0: raise RuntimeError("Could not locate the v0.12.38 upper/lower Joker scan block")
 replacement='''            val upperZoneLeft = (full.width * 0.245f).toInt()
             val upperZoneTop = (full.height * 0.245f).toInt()
             val upperJokers = recognizeFixedOpponentJokers(full, "upper", upperZoneLeft, upperZoneTop)
@@ -164,8 +166,7 @@ replacement='''            val upperZoneLeft = (full.width * 0.245f).toInt()
             val lowerOrdinary = imageRecognizer.recognize(zones[1].second, 0.52f, 0.64f, 0.018f, false, 1.0f, lowerJokers.map { it.first })
             val lowerNow = lowerJokers.map { it.second } + lowerOrdinary
 '''
-cs,n=re.subn(pattern,replacement,cs,count=1,flags=re.S)
-if n!=1: raise RuntimeError("Could not replace the v0.12.38 upper/lower Joker scan block")
+cs=cs[:start]+replacement+cs[end:]
 
 anchor="    private fun resetForNewDealAtBidding() {"
 helper='''    /**
