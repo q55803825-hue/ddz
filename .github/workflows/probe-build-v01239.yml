@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - '.github/workflows/probe-build-v01239.yml'
+      - 'tools/patch_v01239.py'
   workflow_dispatch:
 
 permissions:
