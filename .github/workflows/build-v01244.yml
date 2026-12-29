@@ -1,0 +1,109 @@
+name: DDZ v0.12.44 APK Build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-v01244.yml"
+      - "tools/patch_v01244.py"
+      - "tools/assets/upper_big_joker_template.png.b64"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android packages
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -type f -name sdkmanager -print -quit)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Download exact v0.12.38 baseline
+        uses: actions/download-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.38-APK及完整源码
+          path: baseline
+          repository: q55803825-hue/ddz
+          run-id: 52402470634
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract v0.12.38 source
+        run: |
+          set -euo pipefail
+          mkdir -p project
+          SOURCE_ZIP="$(find baseline -type f -name '*v0.12.38-source.zip' -print -quit)"
+          test -n "$SOURCE_ZIP"
+          unzip -q "$SOURCE_ZIP" -d project
+          SETTINGS="$(find project -type f -name settings.gradle.kts -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Using exact baseline source: $PROJECT_DIR"
+
+      - name: Apply v0.12.44 patch and add single Big Joker sample
+        run: |
+          set -euo pipefail
+          python3 tools/patch_v01244.py "$PROJECT_DIR"
+          test -s "$PROJECT_DIR/app/src/main/assets/upper_big_joker_template.png"
+
+      - name: Build APK
+        run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
+
+      - name: Verify APK and prepare separate deliverables
+        run: |
+          set -euo pipefail
+          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p output/apk output/source
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/source/apk-badging.txt
+          grep -q "versionName='0.12.44'" output/source/apk-badging.txt
+          grep -q "versionCode='151'" output/source/apk-badging.txt
+          cp "$APK" output/apk/DouDiZhuCounter-v0.12.44.apk
+          cd "$(dirname "$PROJECT_DIR")"
+          zip -qr "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.44-source.zip" "$(basename "$PROJECT_DIR")"
+          cd "$GITHUB_WORKSPACE"
+          cp tools/patch_v01244.py output/source/
+          cp tools/assets/upper_big_joker_template.png.b64 output/source/
+          printf '%s\n' 'Base: exact v0.12.38 source (versionCode 145)' 'Upper player: one dedicated red Big Joker glyph sample; only sufficiently red glyphs become Big, non-red complete Joker glyphs become Small.' 'Own-hand and lower-player recognition paths remain on the v0.12.38 baseline.' 'Logs: only after the upper player plays a Small Joker (or Wang-zha) and the ledger accepts the event.' > output/source/CHANGELOG-v0.12.44.txt
+
+      - name: Upload APK only (separate artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.44-单独APK
+          path: output/apk/DouDiZhuCounter-v0.12.44.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload source separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.44-完整源码及样板
+          path: output/source/
+          if-no-files-found: error
+          retention-days: 90
+
+# Trigger the v0.12.44 build.
