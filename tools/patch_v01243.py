@@ -123,14 +123,14 @@ old = '            val upperJokers = try { imageRecognizer.recognizeJokers(upper
 new = '            val upperJokers = try { imageRecognizer.recognizeJokers(upperJokerZone, requireStackedLetters = true, useUpperBigOnlySample = true) } finally { upperJokerZone.recycle() }\n'
 if old not in s: raise RuntimeError("upper Joker call missing")
 s = s.replace(old, new, 1)
-s, n = re.subn(r'^\s*val upperJokerState = .*?lastUpperJokerDiagnostic = upperJokerState\s*\n', '', s, count=1, flags=re.M|re.S)
+s, n = re.subn(r'^\s*val upperJokerState = .*?lastUpperJokerDiagnostic = upperJokerState\s*\n\s*}\s*\n', '', s, count=1, flags=re.M|re.S)
 if n != 1: raise RuntimeError("upper scan diagnostic block missing")
 
 old = '            val lowerJokers = try { imageRecognizer.recognizeJokers(lowerJokerZone, requireStackedLetters = true, useOpponentSamples = true, debugTag = "JOKER_LOWER_COLOR") } finally { lowerJokerZone.recycle() }\n'
 new = '            val lowerJokers = try { imageRecognizer.recognizeJokers(lowerJokerZone, requireStackedLetters = true, useOpponentSamples = true) } finally { lowerJokerZone.recycle() }\n'
 if old not in s: raise RuntimeError("lower Joker call missing")
 s = s.replace(old, new, 1)
-s, n = re.subn(r'^\s*val lowerJokerState = .*?lastLowerJokerDiagnosticAt = lowerDiagNow\s*\n', '', s, count=1, flags=re.M|re.S)
+s, n = re.subn(r'^\s*val lowerJokerState = .*?lastLowerJokerDiagnosticAt = lowerDiagNow\s*\n\s*}\s*\n', '', s, count=1, flags=re.M|re.S)
 if n != 1: raise RuntimeError("lower scan diagnostic block missing")
 
 # Replace every Joker ledger diagnostic with one log for an upper Small Joker delta only.
