@@ -101,13 +101,16 @@ jobs:
           set -e
           test "$sdk_status" -eq 0
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - name: Build and verify APK
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT"
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          gradle --no-daemon assembleDebug
           APK=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
           test -n "$APK"
           mkdir -p "$GITHUB_WORKSPACE/output"
