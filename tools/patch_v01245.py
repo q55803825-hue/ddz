@@ -140,14 +140,14 @@ logger='''    // Log only after an upper-player Small Joker is accepted by the l
         val stamp = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
         val old = prefs.getString("lines", "") ?: ""
         val lines = (old.lines().filter { it.isNotBlank() } + "$stamp  $message").takeLast(100)
-        prefs.edit().putString("lines", lines.joinToString("\\\\n")).apply()
+        prefs.edit().putString("lines", lines.joinToString("\\n")).apply()
     }
 
 '''
 cs=cs[:a]+logger+cs[b:]
 
 # Remove bottom-card diagnostic writes, without touching bottom-card recognition.
-cs,removed=re.subn(r'^\s*bottomRecognitionLog\(".*?"\)\s*,'',cs,flags=re.M)
+cs,removed=re.subn(r'^\s*bottomRecognitionLog\(".*?"\)\s*$', '', cs, flags=re.M)
 if removed!=3: raise RuntimeError(f"Expected 3 bottom log calls, removed {removed}")
 
 # Replace broad whole-zone Joker detection with only the calibrated letter strips.
@@ -221,7 +221,7 @@ cs=cs.replace(
  1)
 cs=cs.replace(
  'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0',
- 'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0\n                lastUpperSmallJokerLogMessage = ""',
+ 'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0',
  1)
 
 for stale in ("jokerRecognitionLog","bottomRecognitionLog","lastUpperJokerDiagnostic","lastLowerJokerDiagnostic","lastInAppJokerLogs"):
@@ -250,11 +250,10 @@ print("Patched exact v0.12.38 baseline to v0.12.45 / versionCode 152.")
 print("Upper/lower opponents now crop only fixed vertical JOKER letter strips; red=Big, black/white=Small.")
 print("Ordinary rank recognition and own-hand recognition remain unchanged.")
 print("Logs only after an upper Small Joker or Wang-zha is accepted by the ledger.")
-,'',cs,flags=re.M)
 if removed!=3: raise RuntimeError(f"Expected 3 bottom log calls, removed {removed}")
 
 # Replace broad whole-zone Joker detection with only the calibrated letter strips.
-pattern=r'            // Opponent ranks continue using the dedicated image recognizer\\..*?(?=            // 不再扫描三个头像上方的地主标识)'
+pattern=r'            // Opponent ranks continue using the dedicated image recognizer\..*?(?=            // 不再扫描三个头像上方的地主标识)'
 replacement='''            val upperZoneLeft = (full.width * 0.245f).toInt()
             val upperZoneTop = (full.height * 0.245f).toInt()
             val upperJokers = recognizeFixedOpponentJokers(full, "upper", upperZoneLeft, upperZoneTop)
@@ -323,8 +322,8 @@ cs=cs.replace(
  'if (emptyFrames >= 3) { previous[side] = emptyList(); previousSuits[side] = emptyList(); previous.remove(candidateKey); previous.remove(stableKey); if (side == "upper") lastUpperSmallJokerLogMessage = "" }',
  1)
 cs=cs.replace(
- 'ignoreOpponentUntilClear = true\\n                manualResetClearFrames = 0',
- 'ignoreOpponentUntilClear = true\\n                manualResetClearFrames = 0\\n                lastUpperSmallJokerLogMessage = ""',
+ 'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0',
+ 'ignoreOpponentUntilClear = true\n                manualResetClearFrames = 0',
  1)
 
 for stale in ("jokerRecognitionLog","bottomRecognitionLog","lastUpperJokerDiagnostic","lastLowerJokerDiagnostic","lastInAppJokerLogs"):
