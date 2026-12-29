@@ -1,0 +1,97 @@
+name: DDZ v0.12.40 APK Build
+
+on:
+  push:
+    branches:
+      - main
+      - feature/v0.12.40-fix-upper-small-bottom-logs
+    paths:
+      - ".github/workflows/build-v01240.yml"
+      - "tools/patch_v01240.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android packages
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -type f -name sdkmanager -print -quit)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Download exact v0.12.38 baseline
+        uses: actions/download-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.38-APK及完整源码
+          path: baseline
+          repository: q55803825-hue/ddz
+          run-id: 52402470634
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract v0.12.38 source
+        run: |
+          set -euo pipefail
+          mkdir -p project
+          SOURCE_ZIP="$(find baseline -type f -name '*v0.12.38-source.zip' -print -quit)"
+          test -n "$SOURCE_ZIP"
+          unzip -q "$SOURCE_ZIP" -d project
+          SETTINGS="$(find project -type f -name settings.gradle.kts -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Using exact baseline source: $PROJECT_DIR"
+
+      - name: Apply v0.12.40 fixes
+        run: |
+          set -euo pipefail
+          python3 tools/patch_v01240.py "$PROJECT_DIR"
+
+      - name: Build APK
+        run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
+
+      - name: Verify APK and package complete source
+        run: |
+          set -euo pipefail
+          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p output
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/apk-badging.txt
+          grep -q "versionName='0.12.40'" output/apk-badging.txt
+          grep -q "versionCode='147'" output/apk-badging.txt
+          cp "$APK" output/DouDiZhuCounter-v0.12.40-debug.apk
+          cd "$(dirname "$PROJECT_DIR")"
+          zip -qr "$GITHUB_WORKSPACE/output/DouDiZhuCounter-v0.12.40-source.zip" "$(basename "$PROJECT_DIR")"
+          cd "$GITHUB_WORKSPACE"
+          cp tools/patch_v01240.py output/
+          printf '%s\n' 'Base: v0.12.38 (versionCode 145)' 'Opponent Joker ranks: six dedicated real-game samples are authoritative; red-pixel ratios cannot override the sample result.' 'Logs: bottom-card recognition only.' 'Own-hand recognition branch and templates: unchanged.' > output/CHANGELOG-v0.12.40.txt
+
+      - name: Upload APK and complete source
+        uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.40-APK及完整源码
+          path: output/
+          if-no-files-found: error
+          retention-days: 90
