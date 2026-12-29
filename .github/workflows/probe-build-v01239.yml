@@ -26,7 +26,10 @@ jobs:
           set -euo pipefail
           find baseline -type f -name '*v0.12.38-source.zip' -print -quit | grep . > /tmp/sourcezip
           unzip -q "$(cat /tmp/sourcezip)" -d source
-          echo "PROJECT=$(find source -mindepth 1 -maxdepth 1 -type d | head -1)" >> "$GITHUB_ENV"
+          GRADLEW=$(find source -type f -name gradlew -print -quit)
+          test -n "$GRADLEW"
+          echo "PROJECT=$(dirname "$GRADLEW")" >> "$GITHUB_ENV"
+          echo "Located Gradle project at $(dirname "$GRADLEW")"
       - name: Patch opponent joker recognition and logs
         shell: bash
         run: |
