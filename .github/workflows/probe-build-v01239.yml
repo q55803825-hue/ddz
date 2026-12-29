@@ -52,9 +52,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p unpacked project
-          unzip -q baseline/*.zip -d unpacked
-          SOURCE_ZIP="$(find unpacked -type f -name '*v0.12.38-source.zip' -print -quit)"
+          mkdir -p project
+          SOURCE_ZIP="$(find baseline -type f -name '*v0.12.38-source.zip' -print -quit)"
           test -n "$SOURCE_ZIP"
           unzip -q "$SOURCE_ZIP" -d project
           SETTINGS="$(find project -type f -name settings.gradle.kts -print -quit)"
