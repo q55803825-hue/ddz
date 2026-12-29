@@ -75,7 +75,7 @@ gradle=project/"app/build.gradle.kts"
 gs=gradle.read_text(encoding="utf-8")
 if 'versionName = "0.12.38"' not in gs or "versionCode = 145" not in gs:
     raise RuntimeError("Not the exact v0.12.38 / versionCode 145 baseline")
-gs=gs.replace("versionCode = 145","versionCode = 153",1).replace('versionName = "0.12.38"','versionName = "0.12.46"',1)
+gs=gs.replace("versionCode = 145","versionCode = 152",1).replace('versionName = "0.12.38"','versionName = "0.12.46"',1)
 gradle.write_text(gs,encoding="utf-8")
 
 # Expose a crop-only classifier; no whole-zone connected-component scan is used.
