@@ -1,0 +1,122 @@
+name: DDZ v0.12.70 opponent suit fallback and emulator verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-v01270.yml"
+      - "tools/patch_v01270.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build-and-emulator-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK and emulator
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'emulator' 'system-images;android-35;google_apis;x86_64'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Download v0.12.69 complete source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.69-完整源码及样板
+          path: baseline
+          repository: q55803825-hue/ddz
+          run-id: 52808444471
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract and verify v0.12.69 baseline
+        run: |
+          set -euo pipefail
+          SOURCE_ZIP="$(find baseline -type f -name 'DouDiZhuCounter-v0.12.69-complete-source.zip' -print -quit)"
+          test -n "$SOURCE_ZIP"
+          unzip -t "$SOURCE_ZIP" | tail -3
+          mkdir project
+          unzip -q "$SOURCE_ZIP" -d project
+          SETTINGS="$(find project -type f -name settings.gradle.kts -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          grep -q 'versionName = "0.12.69"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 176' "$PROJECT_DIR/app/build.gradle.kts"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Apply v0.12.70 patch
+        run: |
+          set -euo pipefail
+          python3 tools/patch_v01270.py "$PROJECT_DIR"
+          grep -q '斗地主记牌器 0.12.70' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          grep -q 'versionName = "0.12.70"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 177' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'matchOpponentSuitWithDiagnostics(direct2)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
+          grep -q 'matchOpponentSuitWithDiagnostics(direct3)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
+          grep -q '0xFF39FF14' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q '0xFF2196F3' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+      - name: Build APK and verify package metadata
+        run: |
+          set -euo pipefail
+          gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
+          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p output/apk output/source
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/source/apk-badging.txt
+          grep -q "versionName='0.12.70'" output/source/apk-badging.txt
+          grep -q "versionCode='177'" output/source/apk-badging.txt
+          cp "$APK" output/apk/DouDiZhuCounter-v0.12.70.apk
+      - name: Create and boot Android emulator
+        run: |
+          set -euo pipefail
+          echo "no" | avdmanager create avd -n ddz_api35 -k 'system-images;android-35;google_apis;x86_64' --device pixel_2
+          nohup emulator -avd ddz_api35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > /tmp/ddz-emulator.log 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 90); do
+            BOOT="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+            if [ "$BOOT" = "1" ]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+      - name: Install, launch, and inspect app on emulator
+        run: |
+          set -euo pipefail
+          adb install -r output/apk/DouDiZhuCounter-v0.12.70.apk
+          adb shell am force-stop com.example.doudizhucounter || true
+          adb shell monkey -p com.example.doudizhucounter 1
+          sleep 8
+          adb shell uiautomator dump /sdcard/window.xml >/dev/null
+          adb pull /sdcard/window.xml output/source/emulator-window.xml
+          grep -q '斗地主记牌器 0.12.70' output/source/emulator-window.xml
+          adb shell dumpsys package com.example.doudizhucounter | grep -E 'versionCode=177|versionName=0.12.70' | tee output/source/emulator-package-version.txt
+          adb logcat -d -t 2000 > output/source/emulator-logcat.txt
+      - name: Package complete source and emulator evidence
+        run: |
+          set -euo pipefail
+          cp tools/patch_v01270.py output/source/
+          cp "$PROJECT_DIR/CHANGELOG-v0.12.70.txt" output/source/
+          cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/"*.kt output/source/
+          cp "$PROJECT_DIR/app/build.gradle.kts" output/source/
+          cp -R "$PROJECT_DIR/app/src/main/assets" output/source/
+          cp "$PROJECT_DIR/README.md" output/source/README.md
+          cd "$(dirname "$PROJECT_DIR")"
+          zip -qr "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.70-complete-source.zip" "$(basename "$PROJECT_DIR")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.70-单独APK
+          path: output/apk/DouDiZhuCounter-v0.12.70.apk
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.70-完整源码及模拟器证据
+          path: output/source/
+          if-no-files-found: error
+          retention-days: 90
