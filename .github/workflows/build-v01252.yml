@@ -104,3 +104,5 @@ jobs:
           retention-days: 90
 
 # Trigger build after workflow registration.
+
+# Re-run after patch script correction.
