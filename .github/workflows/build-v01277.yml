@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/build-v01277.yml"
       - "tools/patch_v01277.py"
+      - "tools/patch_v01277_fix.py"
   workflow_dispatch:
 permissions:
   contents: read
@@ -57,6 +58,7 @@ jobs:
         run: |
           set -euxo pipefail
           python3 tools/patch_v01277.py "$PROJECT_DIR"
+          python3 tools/patch_v01277_fix.py "$PROJECT_DIR"
           grep -q 'versionName = "0.12.77"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionCode = 184' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q '斗地主记牌器 0.12.77' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
@@ -78,6 +80,7 @@ jobs:
         run: |
           set -euo pipefail
           cp tools/patch_v01277.py output/source/
+          cp tools/patch_v01277_fix.py output/source/
           cp "$PROJECT_DIR/CHANGELOG-v0.12.77.txt" output/source/
           mkdir -p output/source/project
           cp -R "$PROJECT_DIR/." output/source/project/
