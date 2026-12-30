@@ -26,7 +26,7 @@ refdir = root / 'reference_screenshots'
 refdir.mkdir(parents=True, exist_ok=True)
 shutil.copy2(source, refdir / source.name)
 manifest_path = op / 'manifest.json'
-manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+manifest_text = manifest_path.read_text(encoding='utf-8').strip()\nif manifest_text.endswith('\\\\n'):\n    manifest_text = manifest_text[:-2]\nmanifest = json.loads(manifest_text)
 for p in op.glob('*_real_20261231_000843_*.png'):
     p.unlink()
 manifest = [m for m in manifest if 'real_20261231_000843_' not in m.get('file','')]
