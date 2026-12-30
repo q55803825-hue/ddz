@@ -59,9 +59,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/patch_v01273.py "$PROJECT_DIR"
-          grep -q '斗地主记牌器 0.12.72' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
-          grep -q 'versionName = "0.12.72"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionCode = 179' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q '斗地主记牌器 0.12.73' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          grep -q 'versionName = "0.12.73"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 180' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'recognizeSuitBelowRankWithDiagnostics(zone, rank, halfWidth)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -q '紧凑ROI有效花色组件' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
           test "$(find "$PROJECT_DIR/app/src/main/assets/opponent_suit_templates" -name '*_4x.png' | wc -l)" -ge 5
