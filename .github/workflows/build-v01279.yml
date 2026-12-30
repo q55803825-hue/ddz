@@ -1,0 +1,98 @@
+name: DDZ v0.12.79 concise invalid-frame log
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-v01279.yml"
+      - "tools/patch_v01279.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -1)"
+          test -n "$SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Download v0.12.78 complete source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.78-完整源码及修改记录
+          path: baseline
+          repository: q55803825-hue/ddz
+          run-id: 52852098603
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract and verify baseline
+        run: |
+          set -euo pipefail
+          SOURCE_ZIP="$(find baseline -type f -name 'DouDiZhuCounter-v0.12.78-complete-source.zip' -print -quit)"
+          test -n "$SOURCE_ZIP"
+          unzip -t "$SOURCE_ZIP" | tail -3
+          mkdir project
+          unzip -q "$SOURCE_ZIP" -d project
+          SETTINGS="$(find project -type f -name settings.gradle.kts -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          grep -q 'versionName = "0.12.78"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 185' "$PROJECT_DIR/app/build.gradle.kts"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Patch and verify concise bottom logs
+        run: |
+          set -euxo pipefail
+          python3 tools/patch_v01279.py "$PROJECT_DIR"
+          grep -q 'versionName = "0.12.79"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 186' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q '斗地主记牌器 0.12.79' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          grep -q '无效：$reason' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q '底牌区域没有有效图像，跳过' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+      - name: Build APK and verify package metadata
+        run: |
+          set -euo pipefail
+          gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
+          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p output/apk output/source
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/source/apk-badging.txt
+          grep -q "versionName='0.12.79'" output/source/apk-badging.txt
+          grep -q "versionCode='186'" output/source/apk-badging.txt
+          cp "$APK" output/apk/DouDiZhuCounter-v0.12.79.apk
+      - name: Package complete source and change record
+        run: |
+          set -euo pipefail
+          cp tools/patch_v01279.py output/source/
+          cp "$PROJECT_DIR/CHANGELOG-v0.12.79.txt" output/source/
+          mkdir -p output/source/project
+          cp -R "$PROJECT_DIR/." output/source/project/
+          find output/source/project -type d \( -name .gradle -o -name .kotlin -o -name build \) -prune -exec rm -rf {} +
+          cd output/source
+          zip -qr DouDiZhuCounter-v0.12.79-complete-source.zip project patch_v01279.py CHANGELOG-v0.12.79.txt apk-badging.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.79-单独APK
+          path: output/apk/DouDiZhuCounter-v0.12.79.apk
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.79-完整源码及修改记录
+          path: output/source/
+          if-no-files-found: error
+          retention-days: 90
