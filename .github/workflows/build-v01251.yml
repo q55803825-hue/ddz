@@ -102,3 +102,5 @@ jobs:
           path: output/source/
           if-no-files-found: error
           retention-days: 90
+
+# Trigger dedicated v0.12.51 build after workflow registration.
