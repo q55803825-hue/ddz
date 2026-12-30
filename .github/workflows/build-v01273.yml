@@ -53,7 +53,7 @@ jobs:
           test -n "$SETTINGS"
           PROJECT_DIR="$(dirname "$SETTINGS")"
           grep -q 'versionName = "0.12.72"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionCode = 180' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 179' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Apply v0.12.73 patch
         run: |
