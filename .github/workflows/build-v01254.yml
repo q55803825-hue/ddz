@@ -93,7 +93,20 @@ jobs:
             'Bottom rank matching raised to confidence 0.66 and margin 0.05; uncertain ranks remain unrecognized instead of guessed.' \
             'VersionName 0.12.54, versionCode 161.' > output/source/CHANGELOG-v0.12.54.txt
           cd "$(dirname "$PROJECT_DIR")"
-          zip -qr "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.54-source.zip" "$(basename "$PROJECT_DIR")" -x "*/build/*" "*/.gradle/*" || { rc=$?; echo "Source ZIP failed with code $rc"; exit "$rc"; }
+          python3 - "$PROJECT_DIR" "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.54-source.zip" <<'PY'
+          import os, sys, zipfile
+          root = os.path.abspath(sys.argv[1])
+          output = sys.argv[2]
+          parent = os.path.dirname(root)
+          with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+              for current, dirs, files in os.walk(root):
+                  dirs[:] = [d for d in dirs if d not in ("build", ".gradle")]
+                  for name in files:
+                      path = os.path.join(current, name)
+                      if os.path.islink(path):
+                          continue
+                      archive.write(path, os.path.relpath(path, parent))
+          PY
           test -s "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.54-source.zip"
           ls -lh "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.54-source.zip"
           cd "$GITHUB_WORKSPACE"
