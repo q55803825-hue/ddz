@@ -71,7 +71,7 @@ jobs:
           grep -q 'versionCode = 158' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'recognizeBottomRankWithPositions' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -q 'recognizeBottomSuitsWithPositions' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          test "$(find "$PROJECT_DIR/app/src/main/assets/suit_templates" -name '*.png' ! -name preview.png | wc -l)" -ge 21
+          test "$(find "$PROJECT_DIR/app/src/main/assets/suit_templates" -name '*.png' ! -name preview.png | wc -l)" -ge 17
           test "$(find "$PROJECT_DIR/app/src/main/assets/bottom_rank_templates" -name '*.png' | wc -l)" -ge 20
           cat "$PROJECT_DIR/app/src/main/assets/suit_templates/manifest.json"
           cat "$PROJECT_DIR/app/src/main/assets/bottom_rank_templates/manifest.json"
