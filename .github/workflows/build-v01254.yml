@@ -42,7 +42,7 @@ jobs:
           path: baseline
           repository: q55803825-hue/ddz
           run-id: 52736932056
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
       - name: Extract baseline source
         run: |
           set -euo pipefail
