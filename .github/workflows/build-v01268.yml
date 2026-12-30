@@ -91,3 +91,5 @@ jobs:
           path: output/source/
           if-no-files-found: error
           retention-days: 90
+
+# trigger rebuild after Kotlin interpolation correction
