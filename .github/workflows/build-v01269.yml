@@ -51,6 +51,8 @@ jobs:
           grep -q 'versionName = "0.12.68"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionCode = 175' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Install image template tooling
+        run: python3 -m pip install --user Pillow
       - name: Apply v0.12.69 opponent suit templates
         run: |
           set -euo pipefail
