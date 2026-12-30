@@ -23,8 +23,8 @@ jobs:
           from pathlib import Path
           out=Path("joker-crop-preview"); out.mkdir()
           cases=[
-            ("Screenshot_20261223_001934_com.huawei.photos.jpg", "small-joker", (309,30,330,118)),
-            ("Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg", "big-joker", (339,30,362,118)),
+            ("Screenshot_20261223_001934_com.huawei.photos.jpg", "small-joker", (310,38,328,135)),
+            ("Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg", "big-joker", (342,38,360,135)),
           ]
           for src,name,box in cases:
             im=Image.open(src).convert("RGB")
