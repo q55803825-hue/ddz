@@ -114,3 +114,5 @@ assert 'else ""' in s
 assert 'if (suit.isNotEmpty())' in c
 assert 'it.rank == rank && it.suit == suit' in c
 print('Patched v0.12.60: partial per-card suit pairing; exact rank+suit only.')
+
+# Trigger v0.12.60 build after adding the dedicated workflow.
