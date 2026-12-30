@@ -83,3 +83,5 @@ if '0.12.64' not in m: raise SystemExit('MainActivity v0.12.64 label missing')
 main.write_text(m.replace('0.12.64', '0.12.66', 1), encoding='utf-8')
 assert 'useBottomTemplates = true' in r and 'matcher.matchBottomSuit(enlarged)' in r
 print('Patched v0.12.66: opponent suit glyph is isolated, enlarged 3x, and compared with the same bottom_suit_templates bank used for original bottom cards; all other OCR paths remain unchanged.')
+
+# v0.12.66 build trigger
