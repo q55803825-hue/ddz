@@ -136,7 +136,12 @@ r=r[:start]+'''    fun recognizeSuitBelowRank(source: Bitmap, rankCenterX: Int, 
     }
 ''' + r[end:]
 # Add optional diagnostics collector to component extraction and filtering.
-old_sig='''    fun recognizeSuitsWithPositions(source: Bitmap, minCenterYFraction: Float = 0.34f, maxHeightFraction: Float = 0.48f, useBottomTemplates: Boolean = false): List<SuitDetection> {
+old_sig='''    fun recognizeSuitsWithPositions(
+        source: Bitmap,
+        minCenterYFraction: Float = 0.34f,
+        maxHeightFraction: Float = 0.48f,
+        useBottomTemplates: Boolean = false
+    ): List<SuitDetection> {
         if (source.width < 2 || source.height < 2) return emptyList()
         val components = extractCardInkComponents(source)
         val centerYGate = minCenterYFraction.coerceIn(0.05f, 0.70f)
