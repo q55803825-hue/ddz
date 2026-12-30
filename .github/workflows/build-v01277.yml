@@ -1,4 +1,4 @@
-name: DDZ v0.12.77 restore bottom-card logs
+name: DDZ v0.12.77 restore bottom-card logs build2
 on:
   push:
     branches: [main]
@@ -34,7 +34,7 @@ jobs:
       - name: Download v0.12.76 complete source artifact
         uses: actions/download-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.76-完整源码及实战样板
+          name: 斗地主记牌器-v0.12.76-完整源码及修改记录
           path: baseline
           repository: q55803825-hue/ddz
           run-id: 52843527555
@@ -42,7 +42,7 @@ jobs:
       - name: Extract and verify baseline
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find baseline -type f -name 'DouDiZhuCounter-v0.12.77-complete-source.zip' -print -quit)"
+          SOURCE_ZIP="$(find baseline -type f -name 'DouDiZhuCounter-v0.12.76-complete-source.zip' -print -quit)"
           test -n "$SOURCE_ZIP"
           unzip -t "$SOURCE_ZIP" | tail -3
           mkdir project
