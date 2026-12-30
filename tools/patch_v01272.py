@@ -10,7 +10,7 @@ act=root/'app/src/main/java/com/example/doudizhucounter/MainActivity.kt'
 gradle=root/'app/build.gradle.kts'
 for p in (rec,cap,act,gradle): assert p.exists(),p
 s=rec.read_text()
-start=s.index('    fun recognizeSuitBelowRankWithDiagnostics(source: Bitmap, rankCenterX: Int, halfWidth: Int): Pair<String?, List<String>> {')
+start=s.index('    fun recognizeSuitBelowRankWithDiagnostics(source: Bitmap, rankCenterX: Int, halfWidth: Int): Pair<String?, List<String>>')
 end=s.index('\n    fun recognizeSuitsWithPositions(',start)
 replacement='''    fun recognizeSuitBelowRankWithDiagnostics(source: Bitmap, rankCenterX: Int, halfWidth: Int): Pair<String?, List<String>> =
         recognizeSuitBelowRankWithDiagnostics(source, RankDetection(rankCenterX, "?"), halfWidth)
