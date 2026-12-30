@@ -64,7 +64,8 @@ main.write_text(s.replace('斗地主记牌器 0.12.74','斗地主记牌器 0.12.
 ''',encoding='utf-8')
 for suit,rank,_ in entries:
     p=op/f'{suit}_real_20261231_000843_{rank}.png'
-    if not p.is_file() or p.stat().st_size<40: raise SystemExit(f'bad crop: {p}')\n    print('crop-check', p.name, 'bytes=', p.stat().st_size, 'size=', Image.open(p).size)
+    if not p.is_file() or p.stat().st_size<40: raise SystemExit(f'bad crop: {p}')
+    print('crop-check', p.name, 'bytes=', p.stat().st_size, 'size=', Image.open(p).size)
     for scale in (2,3,4):
         q=op/f'{p.stem}_{scale}x.png'
         if not q.is_file() or q.stat().st_size<40: raise SystemExit(f'bad scaled crop: {q}')
