@@ -34,12 +34,12 @@ s=s[:start]+'''    private fun recognizeSuitsBelowRanks(
         sideName: String
     ): List<String> {
         if (ranks.isEmpty() || ranks.size != rankValues.size) {
-            bottomRecognitionLog("$sideName花色扫描中止：点数检测数量与点数列表不一致；检测数=${ranks.size}；点数数=${rankValues.size}")
+            bottomRecognitionLog("${sideName}花色扫描中止：点数检测数量与点数列表不一致；检测数=${ranks.size}；点数数=${rankValues.size}")
             return List(rankValues.size) { "" }
         }
         val ordered = ranks.sortedBy { it.centerX }
         val bottomCards = counter.trackedBottomCardsSnapshot()
-        bottomRecognitionLog("$sideName开始底牌花色扫描：区域=${zone.width}x${zone.height}；已追踪底牌=${bottomCards.joinToString { it.suit + it.rank }}；候选点数=${ordered.joinToString { it.rank + "@" + it.centerX }}")
+        bottomRecognitionLog("${sideName}开始底牌花色扫描：区域=${zone.width}x${zone.height}；已追踪底牌=${bottomCards.joinToString { it.suit + it.rank }}；候选点数=${ordered.joinToString { it.rank + "@" + it.centerX }}")
         return ordered.mapIndexed { index, rank ->
             if (rank.rank == "大" || rank.rank == "小" || rank.rank !in trackedRanks) return@mapIndexed ""
             val leftGap = if (index > 0) rank.centerX - ordered[index - 1].centerX else Int.MAX_VALUE
@@ -52,7 +52,7 @@ s=s[:start]+'''    private fun recognizeSuitsBelowRanks(
             val debugNow = android.os.SystemClock.uptimeMillis()
             if (debugNow - (lastSuitDiagnosticsAt[debugKey] ?: 0L) >= 1000L) {
                 lastSuitDiagnosticsAt[debugKey] = debugNow
-                bottomRecognitionLog("$sideName点数${rank.rank}命中待追踪底牌点数：中心X=${rank.centerX}；最近邻间距=$nearestGap；花色裁剪半宽=$halfWidth；结果=${suit ?: "未识别"}")
+                bottomRecognitionLog("${sideName}点数${rank.rank}命中待追踪底牌点数：中心X=${rank.centerX}；最近邻间距=$nearestGap；花色裁剪半宽=$halfWidth；结果=${suit ?: "未识别"}")
                 detail.forEach { bottomRecognitionLog("$sideName${rank.rank}花色步骤：$it") }
             }
             suit.orEmpty()
@@ -62,7 +62,7 @@ s=s[:start]+'''    private fun recognizeSuitsBelowRanks(
 s=s.replace('''                    val accepted = delta.isNotEmpty() && delta.size <= 20 && counter.addPlayed(side, delta, deltaSuits)
                     if (relevant.isNotEmpty()) {''','''                    if (relevant.isNotEmpty()) {
                         val sideName = if (side == "upper") "上家" else "下家"
-                        bottomRecognitionLog("$sideName进入底牌匹配记账：新增点数=${delta.joinToString(",")};对应花色=${deltaSuits.joinToString(",") { it.ifBlank { "?" } }};待追踪身份=${bottomBefore.joinToString { it.suit + it.rank }}")
+                        bottomRecognitionLog("${sideName}进入底牌匹配记账：新增点数=${delta.joinToString(",")};对应花色=${deltaSuits.joinToString(",") { it.ifBlank { "?" } }};待追踪身份=${bottomBefore.joinToString { it.suit + it.rank }}")
                     }
                     val accepted = delta.isNotEmpty() && delta.size <= 20 && counter.addPlayed(side, delta, deltaSuits)
                     if (relevant.isNotEmpty()) {''',1)
@@ -170,7 +170,7 @@ new_sig='''    fun recognizeSuitsWithPositions(
             val okY = c.rect.centerY() > source.height * centerYGate
             val okH = c.rect.height() in 6..maxH
             val okW = c.rect.width() <= maxW
-            diagnostics?.add("连通域#$i框=${c.rect.left},${c.rect.top},${c.rect.width()}x${c.rect.height()};像素=${c.ink};红色像素=${c.red};筛选Y=$okY,H=$okH,W=$okW")
+            diagnostics?.add("连通域#${i}框=${c.rect.left},${c.rect.top},${c.rect.width()}x${c.rect.height()};像素=${c.ink};红色像素=${c.red};筛选Y=$okY,H=$okH,W=$okW")
             if (okY && okH && okW) accepted.add(c)
         }
         diagnostics?.add("通过尺寸筛选的花色组件=${accepted.size}")
