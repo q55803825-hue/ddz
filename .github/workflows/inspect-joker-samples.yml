@@ -1,0 +1,33 @@
+name: DDZ v0.12.81 Joker sample inspection
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/inspect-joker-samples.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and package the two confirmed source screenshots
+        run: |
+          set -euo pipefail
+          test -s Screenshot_20261223_001934_com.huawei.photos.jpg
+          test -s Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg
+          python3 - <<'PY'
+          from PIL import Image
+          for p in ['Screenshot_20261223_001934_com.huawei.photos.jpg','Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg']:
+              im=Image.open(p)
+              print(p, im.size, im.mode)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v01281-confirmed-joker-source-images
+          path: |
+            Screenshot_20261223_001934_com.huawei.photos.jpg
+            Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg
+          if-no-files-found: error
+          retention-days: 7
