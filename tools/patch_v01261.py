@@ -106,3 +106,5 @@ assert "List(upperNow.size) { \"\" }" in s
 assert 'rank.rank == "大" || rank.rank == "小"' in s
 assert 'it.first == rank && it.second == suit' in s
 print("Patched v0.12.61: rank/suit are aligned per physical card, left-to-right, including joker placeholders.")
+
+# Trigger v0.12.61 build after adding its workflow.
