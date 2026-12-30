@@ -1,4 +1,4 @@
-name: DDZ v0.12.76 bottom-card Joker recognition
+name: DDZ v0.12.76 bottom-card Joker recognition build
 on:
   push:
     branches: [main]
