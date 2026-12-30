@@ -96,3 +96,5 @@ jobs:
 # trigger diagnostic build
 
 # rebuild after patch anchor correction
+
+# rebuild after Kotlin interpolation fix
