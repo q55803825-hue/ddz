@@ -1,4 +1,4 @@
-name: DDZ v0.12.51 bottom-card OCR fix
+name: DDZ v0.12.51 bottom-card OCR repair
 
 on:
   push:
@@ -19,75 +19,98 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - name: Install Android SDK packages
         run: |
           set -euo pipefail
-          SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -type f -name sdkmanager -print -quit)"
+          SDKMANAGER="$(find "\${ANDROID_HOME:-/usr/local/lib/android/sdk}" -type f -name sdkmanager -print -quit)"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Download v0.12.50 source artifact
+
+      - name: Download verified v0.12.50 source and gameplay references
         uses: actions/download-artifact@v4
         with:
           name: 斗地主记牌器-v0.12.50-完整源码及四种花色样板
           path: baseline
           repository: q55803825-hue/ddz
           run-id: 52705341227
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Extract baseline source
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract source and install image tooling
         run: |
           set -euo pipefail
           SOURCE_ZIP="$(find baseline -type f -name '*v0.12.50-source.zip' -print -quit)"
+          REFS="$(find baseline -type d -name reference_screenshots -print -quit)"
           test -n "$SOURCE_ZIP"
+          test -n "$REFS"
           mkdir -p project
           unzip -q "$SOURCE_ZIP" -d project
           SETTINGS="$(find project -type f -name settings.gradle.kts -print -quit)"
           test -n "$SETTINGS"
           echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
-      - name: Fix bottom-card crop and suit detection
+          echo "REFERENCE_DIR=$REFS" >> "$GITHUB_ENV"
+          python3 -m pip install --user Pillow
+
+      - name: Repair bottom-card rank and suit recognition
         run: |
           set -euo pipefail
-          python3 tools/patch_v01251.py "$PROJECT_DIR"
+          python3 tools/patch_v01251.py "$PROJECT_DIR" "$REFERENCE_DIR"
           grep -q 'versionName = "0.12.51"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionCode = 158' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'minCenterYFraction = 0.18f' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -q 'detectJokers = false' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q 'recognizeBottomRankWithPositions' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q 'recognizeBottomSuitsWithPositions' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          test "$(find "$PROJECT_DIR/app/src/main/assets/suit_templates" -name '*.png' ! -name preview.png | wc -l)" -ge 21
+          test "$(find "$PROJECT_DIR/app/src/main/assets/bottom_rank_templates" -name '*.png' | wc -l)" -ge 20
+          cat "$PROJECT_DIR/app/src/main/assets/suit_templates/manifest.json"
+          cat "$PROJECT_DIR/app/src/main/assets/bottom_rank_templates/manifest.json"
+
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
-      - name: Verify APK and package source
+
+      - name: Verify APK and package full source and samples
         run: |
           set -euo pipefail
           APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
-          mkdir -p output/apk output/source
+          mkdir -p output/apk output/source/reference_screenshots output/source/suit_templates output/source/bottom_rank_templates
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/source/apk-badging.txt
           grep -q "versionName='0.12.51'" output/source/apk-badging.txt
           grep -q "versionCode='158'" output/source/apk-badging.txt
           cp "$APK" output/apk/DouDiZhuCounter-v0.12.51.apk
           cp tools/patch_v01251.py output/source/
-          cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt" output/source/CaptureService.kt
-          cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt" output/source/CardImageRecognizer.kt
-          cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardTemplateMatcher.kt" output/source/CardTemplateMatcher.kt
+          cp "$PROJECT_DIR/app/src/main/assets/suit_templates/"*.png output/source/suit_templates/
+          cp "$PROJECT_DIR/app/src/main/assets/suit_templates/manifest.json" output/source/suit_templates/
+          cp "$PROJECT_DIR/app/src/main/assets/bottom_rank_templates/"*.png output/source/bottom_rank_templates/
+          cp "$PROJECT_DIR/app/src/main/assets/bottom_rank_templates/manifest.json" output/source/bottom_rank_templates/
+          cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt" output/source/
+          cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt" output/source/
+          cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardTemplateMatcher.kt" output/source/
           cp "$PROJECT_DIR/app/build.gradle.kts" output/source/app-build.gradle.kts
+          cp "$REFERENCE_DIR/"*.jpg output/source/reference_screenshots/
           printf '%s\n' \
-            'Base: v0.12.50 complete source.' \
-            'v0.12.51: bottom-card crop expanded to x=256..440,y=16..144 on 2048x930 gameplay screenshot; old crop cut the top of rank glyphs.' \
-            'Bottom rank OCR uses isolated ordinary-rank path, no Joker grouping, 0.52 confidence and 0.02 margin; other player/own-hand paths unchanged.' \
-            'Bottom suit detector uses a dedicated 0.18 center-Y gate because the four suit pips sit directly below the rank; existing default 0.34 remains unchanged elsewhere.' \
-            'VersionName 0.12.51, versionCode 158.' > output/source/CHANGELOG-v0.12.51.txt
+            'Base: complete verified v0.12.50 source; versionName 0.12.51, versionCode 158.' \
+            'Root cause fixed: full-strip rank OCR merged adjacent bottom-card edge shadows with the point glyphs. Each of the three rank corners is now cropped and recognized separately.' \
+            'Bottom ranks use a dedicated 21-image template bank from seven approved gameplay screenshots. The bank is isolated from own-hand and opponent OCR.' \
+            'Bottom suits use three fixed small-suit ROIs and 17 real bottom-card suit samples (spade/heart/club/diamond). No large suit artwork or own-hand samples are used.' \
+            'Existing opponent Joker logic, own-hand recognition, ordinary rank accounting, play-history green marking, and remaining-card panel semantics are preserved.' \
+            > output/source/CHANGELOG-v0.12.51.txt
           cd "$(dirname "$PROJECT_DIR")"
           zip -qr "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.51-source.zip" "$(basename "$PROJECT_DIR")"
           cd "$GITHUB_WORKSPACE"
+
       - name: Upload standalone APK
         uses: actions/upload-artifact@v4
         with:
@@ -95,12 +118,11 @@ jobs:
           path: output/apk/DouDiZhuCounter-v0.12.51.apk
           if-no-files-found: error
           retention-days: 90
-      - name: Upload complete source and samples
+
+      - name: Upload complete source and recognition samples
         uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.51-完整源码及样板
+          name: 斗地主记牌器-v0.12.51-完整源码及识别样板
           path: output/source/
           if-no-files-found: error
           retention-days: 90
-
-# Trigger dedicated v0.12.51 build after workflow registration.
