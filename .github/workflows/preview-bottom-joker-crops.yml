@@ -1,0 +1,42 @@
+name: Preview confirmed bottom Joker crops
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/preview-bottom-joker-crops.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crop-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Crop confirmed letter-only reference areas
+        run: |
+          python -m pip install pillow
+          python - <<'PY'
+          from PIL import Image, ImageDraw
+          from pathlib import Path
+          out=Path("joker-crop-preview"); out.mkdir()
+          cases=[
+            ("Screenshot_20261223_001934_com.huawei.photos.jpg", "small-joker", (311,34,337,82)),
+            ("Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg", "big-joker", (340,34,370,84)),
+          ]
+          for src,name,box in cases:
+            im=Image.open(src).convert("RGB")
+            # Coordinates are normalized against the known 2048x930 gameplay frame.
+            sx,sy=im.width/2048,im.height/930
+            crop=im.crop(tuple(round(v*s) for v,s in zip(box,(sx,sy,sx,sy))))
+            crop.resize((crop.width*8,crop.height*8)).save(out/f"{name}.png")
+            print(name, "source", im.size, "crop", crop.size, "box", box)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bottom-joker-crop-preview
+          path: joker-crop-preview/
+          if-no-files-found: error
+          retention-days: 7
