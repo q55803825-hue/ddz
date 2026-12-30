@@ -38,17 +38,32 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Extract complete source project
         run: |
-          set -euo pipefail
-          SOURCE_ZIP="$(find baseline -type f -name '*v0.12.57-source.zip' -print -quit)"
+          set -euxo pipefail
+          echo "=== downloaded artifact tree ==="
+          find baseline -maxdepth 3 -type f -printf '%p %s bytes\\n' | head -80
+          SOURCE_ZIP="$(find baseline -type f -name 'DouDiZhuCounter-v0.12.57-source.zip' -print -quit)"
           test -n "$SOURCE_ZIP"
+          echo "Outer source archive: $SOURCE_ZIP"
           mkdir -p source_bundle project
+          unzip -t "$SOURCE_ZIP" | tail -3
           unzip -q "$SOURCE_ZIP" -d source_bundle
-          INNER_ZIP="$(find source_bundle -type f -name '*source.zip' -print -quit)"
+          echo "=== extracted outer archive ==="
+          find source_bundle -maxdepth 3 -type f -printf '%p %s bytes\\n' | head -80
+          INNER_ZIP="$(find source_bundle -type f -name 'DouDiZhuCounter-v0.12.57-source.zip' -print -quit)"
           test -n "$INNER_ZIP"
+          echo "Inner project archive: $INNER_ZIP"
+          unzip -t "$INNER_ZIP" | tail -3
           unzip -q "$INNER_ZIP" -d project
-          SETTINGS="$(find project -type f -name settings.gradle.kts -print -quit)"
+          echo "=== Gradle project files ==="
+          find project -type f \\( -name settings.gradle.kts -o -name settings.gradle \\) -print
+          SETTINGS="$(find project -type f \\( -name settings.gradle.kts -o -name settings.gradle \\) -print -quit)"
           test -n "$SETTINGS"
-          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "0.12.57"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 164' "$PROJECT_DIR/app/build.gradle.kts"
+          echo "Verified v0.12.57 Gradle project: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Apply isolated bottom suit samples and conditional suit OCR
         run: |
           set -euo pipefail
