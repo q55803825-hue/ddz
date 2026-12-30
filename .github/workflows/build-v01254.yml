@@ -94,7 +94,7 @@ jobs:
             'VersionName 0.12.54, versionCode 161.' > output/source/CHANGELOG-v0.12.54.txt
           BASE_SOURCE_ZIP="$(find baseline -type f -name '*v0.12.53-source.zip' -print -quit)"
           test -n "$BASE_SOURCE_ZIP"
-          cp "$BASE_SOURCE_ZIP" output/source/DouDiZhuCounter-v0.12.53-base-source.zip
+          cp "$(find baseline -type f -name '*v0.12.53-source.zip' -print -quit)" output/source/DouDiZhuCounter-v0.12.53-base-source.zip
           echo "Complete base source, v0.12.54 patch, modified recognizer and new red-3 template staged."
           cd "$GITHUB_WORKSPACE"
       - name: Upload standalone APK
