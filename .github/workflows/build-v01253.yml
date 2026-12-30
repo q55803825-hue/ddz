@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/build-v01252.yml"
+      - ".github/workflows/build-v01253.yml"
       - "tools/patch_v01253.py"
   workflow_dispatch:
 
@@ -35,18 +35,18 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Download verified v0.12.51 source artifact
+      - name: Download verified v0.12.52 source artifact
         uses: actions/download-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.51-完整源码及样板
+          name: 斗地主记牌器-v0.12.52-完整源码及样板
           path: baseline
           repository: q55803825-hue/ddz
-          run-id: 52708578377
+          run-id: 52726680856
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Extract baseline source
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find baseline -type f -name '*v0.12.51-source.zip' -print -quit)"
+          SOURCE_ZIP="$(find baseline -type f -name '*v0.12.52-source.zip' -print -quit)"
           test -n "$SOURCE_ZIP"
           mkdir -p project
           unzip -q "$SOURCE_ZIP" -d project
@@ -82,7 +82,7 @@ jobs:
           cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt" output/source/
           cp "$PROJECT_DIR/app/build.gradle.kts" output/source/app-build.gradle.kts
           printf '%s\\n' \
-            'Base: v0.12.51 verified source.' \
+            'Base: v0.12.52 verified source.' \
             'Fix bottom rank scan: increase rank band from 0.32 to 0.62 because the old band cut off A/3/Q glyphs.' \
             'Bottom suit pairing now matches each of three ranks to the nearest unique suit candidate by X position; candidate count need not equal three.' \
             'Bottom log reports each rank/suit candidate X coordinate and successful per-card pair count.' \
