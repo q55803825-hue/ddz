@@ -35,18 +35,21 @@ jobs:
           path: baseline
           repository: q55803825-hue/ddz
           run-id: 52751318460
-          github-token: \${{ secrets.GITHUB_TOKEN }}
-      - name: Extract source
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract complete source project
         run: |
           set -euo pipefail
           SOURCE_ZIP="$(find baseline -type f -name '*v0.12.57-source.zip' -print -quit)"
           test -n "$SOURCE_ZIP"
-          mkdir -p project
-          unzip -q "$SOURCE_ZIP" -d project
+          mkdir -p source_bundle project
+          unzip -q "$SOURCE_ZIP" -d source_bundle
+          INNER_ZIP="$(find source_bundle -type f -name '*source.zip' -print -quit)"
+          test -n "$INNER_ZIP"
+          unzip -q "$INNER_ZIP" -d project
           SETTINGS="$(find project -type f -name settings.gradle.kts -print -quit)"
           test -n "$SETTINGS"
           echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
-      - name: Apply calibrated bottom suit templates and blue hint
+      - name: Apply isolated bottom suit samples and conditional suit OCR
         run: |
           set -euo pipefail
           python3 -m pip install --quiet pillow
@@ -54,6 +57,7 @@ jobs:
           grep -q 'versionName = "0.12.58"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionCode = 165' "$PROJECT_DIR/app/build.gradle.kts"
           test "$(find "$PROJECT_DIR/app/src/main/assets/bottom_suit_templates" -name '*.png' | wc -l)" -eq 6
+          grep -q 'upperNeedsSuit' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -q 'bottomRisk' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
       - name: Build and verify APK
         run: |
@@ -71,9 +75,10 @@ jobs:
           cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/"*.kt output/source/
           cp "$PROJECT_DIR/app/build.gradle.kts" output/source/
           cp -R "$PROJECT_DIR/app/src/main/assets" output/source/
-          printf '%s\n' 'Base: verified v0.12.57 complete source and sample bank.' 'Added six dedicated bottom-card suit samples from two real-game screenshots.' 'Corrected per-slot suit crop geometry; third-card pip crop is independently offset and enlarged 3x.' 'General suit templates and own-hand/opponent recognition paths are unchanged.' 'Blue overlay tint is display-only and applies only to tracked bottom ranks that otherwise qualify for green highlighting.' 'Version 0.12.58 / versionCode 165.' > output/source/CHANGELOG-v0.12.58.txt
+          cp "$PROJECT_DIR/README.md" output/source/README.md
+          printf '%s\n' 'Base: verified v0.12.57 complete source and sample bank.' 'Added six isolated bottom-card suit samples extracted from actual game glyphs and enlarged 4x with edge-preserving nearest-neighbour scaling.' 'Corrected the third bottom-card suit crop to its larger lower-right pip; live suit glyphs are enlarged 3x before matching.' 'Bottom suit matching uses a dedicated template bank and rejects weak or ambiguous matches; general suit templates are untouched.' 'Upper/lower suit OCR runs only when a detected rank matches a still-tracked bottom-card rank; exact rank+suit match is still required before consuming/highlighting a bottom card.' 'Blue overlay tint is display-only and applies only to tracked bottom ranks that otherwise qualify for green highlighting.' 'Version 0.12.58 / versionCode 165.' > output/source/CHANGELOG-v0.12.58.txt
           cd "$(dirname "$PROJECT_DIR")"
-          zip -qr "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.58-source.zip" "$(basename "$PROJECT_DIR")"
+          zip -qr "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.58-complete-source.zip" "$(basename "$PROJECT_DIR")"
       - uses: actions/upload-artifact@v4
         with:
           name: 斗地主记牌器-v0.12.58-单独APK
