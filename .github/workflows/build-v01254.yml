@@ -73,6 +73,7 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output/apk output/source
+          echo "APK selected: $APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/source/apk-badging.txt
           grep -q "versionName='0.12.54'" output/source/apk-badging.txt
           grep -q "versionCode='161'" output/source/apk-badging.txt
@@ -83,6 +84,7 @@ jobs:
           cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt" output/source/
           cp "$PROJECT_DIR/app/src/main/assets/card_templates/3_bottom_real_01.png" output/source/
           cp "$PROJECT_DIR/app/build.gradle.kts" output/source/app-build.gradle.kts
+          echo "APK metadata verified and source files copied."
           printf '%s\n' \
             'Base: v0.12.53 verified source.' \
             'Root cause of 3->9: old second/third rank crop boxes were horizontally misaligned and clipped glyphs.' \
@@ -91,7 +93,9 @@ jobs:
             'Bottom rank matching raised to confidence 0.66 and margin 0.05; uncertain ranks remain unrecognized instead of guessed.' \
             'VersionName 0.12.54, versionCode 161.' > output/source/CHANGELOG-v0.12.54.txt
           cd "$(dirname "$PROJECT_DIR")"
-          zip -qr "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.54-source.zip" "$(basename "$PROJECT_DIR")"
+          zip -qr "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.54-source.zip" "$(basename "$PROJECT_DIR")" -x "*/build/*" "*/.gradle/*" || { rc=$?; echo "Source ZIP failed with code $rc"; exit "$rc"; }
+          test -s "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.54-source.zip"
+          ls -lh "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.54-source.zip"
           cd "$GITHUB_WORKSPACE"
       - name: Upload standalone APK
         uses: actions/upload-artifact@v4
