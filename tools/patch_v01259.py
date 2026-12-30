@@ -17,11 +17,24 @@ rank_bank.mkdir(parents=True, exist_ok=True)
 for old in rank_bank.glob("*.png"):
     old.unlink()
 image = Image.open(source_image).convert("RGB")
-if image.size != (2048, 930):
-    raise SystemExit(f"Unexpected calibration image size: {image.size}")
-rank_sample = image.crop((278, 34, 305, 64))
+# The real screenshot is 1830x830, while the recognizer stores normalized
+# coordinates derived from a 2048x930 reference. Scale the exact live ROI
+# instead of incorrectly treating reference coordinates as source pixels.
+if image.width < 500 or image.height < 300:
+    raise SystemExit(f"Unexpected calibration screenshot size: {image.size}")
+left = round(278 / 2048 * image.width)
+top = round(34 / 930 * image.height)
+right = round(305 / 2048 * image.width)
+bottom = round(64 / 930 * image.height)
+rank_sample = image.crop((left, top, right, bottom))
 if rank_sample.width < 20 or rank_sample.height < 20:
-    raise SystemExit("Bottom 8 calibration crop is unexpectedly small")
+    raise SystemExit(f"Bottom 8 calibration crop is unexpectedly small: {rank_sample.size}")
+# Verify that this crop contains substantial red glyph pixels. The heart pip
+# starts below this ROI; a crop that misses the red rank must never be accepted.
+pixels = list(rank_sample.getdata())
+red_pixels = sum(1 for red, green, blue in pixels if red > 100 and red > green * 1.25 and red > blue * 1.20)
+if red_pixels < 8:
+    raise SystemExit(f"Bottom 8 crop does not contain enough red rank pixels: {red_pixels}")
 rank_sample.save(rank_bank / "8_red_01.png", optimize=True)
 image.close()
 
@@ -68,6 +81,24 @@ if new not in s:
         raise SystemExit("bottom rank template selection anchor missing")
     s = s.replace(old, new, 1)
 matcher.write_text(s, encoding="utf-8")
+
+# The 0.12.58 source already contains the requested physical-card tracking:
+# exact rank+suit matches are consumed once and rendered green in play history;
+# tracked bottom ranks at bomb-risk count are rendered blue in the remaining-card panel.
+counter = base / "CardCounter.kt"
+counter_text = counter.read_text(encoding="utf-8")
+capture = base / "CaptureService.kt"
+capture_text = capture.read_text(encoding="utf-8")
+required_checks = [
+    ("exact bottom identity", "it.rank == rank && it.suit == suit" in counter_text),
+    ("consume tracked bottom card once", "trackedBottomCards.toMutableList().also { it.removeAt(trackedIndex) }" in counter_text),
+    ("history green highlight", "ForegroundColorSpan(0xFF00FF00.toInt())" in capture_text),
+    ("blue bottom bomb-risk highlight", "bottomRisk -> 0xFF2196F3.toInt()" in capture_text),
+    ("normal bomb green highlight", "highlight -> 0xFF39FF14.toInt()" in capture_text),
+]
+failed_checks = [name for name, ok in required_checks if not ok]
+if failed_checks:
+    raise SystemExit("Required bottom-card color behavior missing: " + ", ".join(failed_checks))
 
 gradle = root / "app/build.gradle.kts"
 g = gradle.read_text(encoding="utf-8")
