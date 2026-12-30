@@ -29,7 +29,7 @@ jobs:
       - name: Install Android SDK packages
         run: |
           set -euo pipefail
-          SDKMANAGER="$(find "\${ANDROID_HOME:-/usr/local/lib/android/sdk}" -type f -name sdkmanager -print -quit)"
+          SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -type f -name sdkmanager -print -quit)"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
@@ -46,7 +46,7 @@ jobs:
           path: baseline
           repository: q55803825-hue/ddz
           run-id: 52705341227
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract source and install image tooling
         run: |
