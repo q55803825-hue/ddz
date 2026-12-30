@@ -98,3 +98,5 @@ main.write_text(m.replace("0.12.63", "0.12.64", 1), encoding="utf-8")
 assert "recognizeSuitsBelowRanks" in s
 assert "recognizeSuitBelowRank" in r
 print("Patched v0.12.64: opponent suit OCR runs only below each confirmed tracked-rank position; own-hand OCR unchanged.")
+
+# trigger v0.12.64 build after workflow registration
