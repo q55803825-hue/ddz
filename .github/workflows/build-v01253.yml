@@ -60,7 +60,7 @@ jobs:
           grep -q 'versionName = "0.12.53"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionCode = 160' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'recognizeBottomCards(full)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -q 'useColorFamily = true' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
+          grep -q 'matcher.matchSuit(suitBitmap,0.01f,true)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
           grep -q 'fun recognizeBottomCards' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
           grep -q '斗地主记牌器 0.12.53' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
       - name: Build APK
@@ -111,3 +111,5 @@ jobs:
 # Re-run after patch script correction.
 
 # Trigger v0.12.53 build after workflow registration.
+
+# Re-run after correcting source validation marker.
