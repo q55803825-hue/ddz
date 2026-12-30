@@ -10,27 +10,6 @@ act=root/'app/src/main/java/com/example/doudizhucounter/MainActivity.kt'
 gradle=root/'app/build.gradle.kts'
 for p in (rec,cap,act,gradle): assert p.exists(),p
 s=rec.read_text()
-s=s.replace('data class RankDetection(val centerX: Int, val rank: String)', '''data class RankDetection(
-    val centerX: Int,
-    val rank: String,
-    val glyphBounds: Rect? = null
-)''')
-old='''        val ordered = mutableListOf<Pair<Int, String>>()
-        jokers.forEachIndexed { index, rank ->
-            val x = jokerGroups.getOrNull(index)?.minOfOrNull { it.rect.left } ?: 0
-            ordered.add(x to rank)
-        }'''
-new='''        val ordered = mutableListOf<Triple<Int, String, Rect?>>()
-        jokers.forEachIndexed { index, rank ->
-            val group = jokerGroups.getOrNull(index)
-            val x = group?.minOfOrNull { it.rect.left } ?: 0
-            val bounds = group?.let { Rect(it.minOf { p -> p.rect.left }, it.minOf { p -> p.rect.top }, it.maxOf { p -> p.rect.right }, it.maxOf { p -> p.rect.bottom }) }
-            ordered.add(Triple(x, rank, bounds))
-        }'''
-if old not in s: raise SystemExit('ordered block missing')
-s=s.replace(old,new,1)
-s=s.replace('matcher.match(bmp, minConfidence, minMargin)?.rank?.let { ordered.add(positionX to it) }','matcher.match(bmp, minConfidence, minMargin)?.rank?.let { ordered.add(Triple(positionX, it, Rect(c.rect))) }',1)
-s=s.replace('return ordered.sortedBy { it.first }.map { RankDetection(it.first, it.second) }','return ordered.sortedBy { it.first }.map { RankDetection(it.first, it.second, it.third) }',1)
 start=s.index('    fun recognizeSuitBelowRankWithDiagnostics(source: Bitmap, rankCenterX: Int, halfWidth: Int): Pair<String?, List<String>> {')
 end=s.index('\n    fun recognizeSuitsWithPositions(',start)
 replacement='''    fun recognizeSuitBelowRankWithDiagnostics(source: Bitmap, rankCenterX: Int, halfWidth: Int): Pair<String?, List<String>> =
@@ -106,9 +85,7 @@ replacement='''    fun recognizeSuitBelowRankWithDiagnostics(source: Bitmap, ran
 s=s[:start]+replacement+s[end:]
 rec.write_text(s)
 c=cap.read_text()
-old='imageRecognizer.recognizeSuitBelowRankWithDiagnostics(zone, rank.centerX, halfWidth)'
-if old not in c: raise SystemExit('capture call missing')
-cap.write_text(c.replace(old,'imageRecognizer.recognizeSuitBelowRankWithDiagnostics(zone, rank, halfWidth)',1))
+if 'recognizeSuitBelowRankWithDiagnostics(zone, rank, halfWidth)' not in c: raise SystemExit('rank-relative capture call missing')
 opp=root/'app/src/main/assets/opponent_suit_templates'
 assert opp.is_dir(),opp
 for src in sorted(opp.glob('*.png')):
@@ -131,12 +108,11 @@ if 'versionCode = 178' not in g or 'versionName = "0.12.71"' not in g: raise Sys
 gradle.write_text(g.replace('versionCode = 178','versionCode = 179',1).replace('versionName = "0.12.71"','versionName = "0.12.72"',1))
 (root/'CHANGELOG-v0.12.72.txt').write_text('''v0.12.72 / versionCode 179
 
-- APP label and Android package version updated to 0.12.71 / 178.
-- Opponent rank detections retain the detected glyph bounding box.
-- Upper/lower opponent suit recognition dynamically crops the small pip immediately below each rank; the full tall strip and lower-right decorative pip are excluded.
+- APP label and Android package version updated to 0.12.72 / 179.
+- Reuses the existing opponent rank glyph bounds to locate each small suit pip.
+- Tightens the dynamic ROI to about 34x39 around the detected rank center; neighboring ranks and edge fragments are filtered.
 - The isolated live pip is enlarged at 2x/3x/4x and compared only with the dedicated opponent suit bank; all three scales must pass confidence/margin and agree.
 - Ambiguous/missing ROI or scale disagreement returns unknown; no bottom-card identity is consumed.
-- Existing opponent-only template samples receive 4x derivatives; provenance is documented.
 - Own-hand recognition, joker recognition, ordinary rank templates, bottom-card recognition and accounting rules remain unchanged.
 ''')
-print('PATCH_OK v0.12.71 versionCode 179')
+print('PATCH_OK v0.12.72 versionCode 179')
