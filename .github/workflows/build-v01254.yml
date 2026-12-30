@@ -85,13 +85,6 @@ jobs:
           cp "$PROJECT_DIR/app/src/main/assets/card_templates/3_bottom_real_01.png" output/source/
           cp "$PROJECT_DIR/app/build.gradle.kts" output/source/app-build.gradle.kts
           echo "APK metadata verified and source files copied."
-          printf '%s\n' \
-            'Base: v0.12.53 verified source.' \
-            'Root cause of 3->9: old second/third rank crop boxes were horizontally misaligned and clipped glyphs.' \
-            'All three rank and suit crops recalibrated from the user's actual gameplay screenshot.' \
-            'Added a red 3 template extracted from the actual A-heart, 3-heart, Q-spade screenshot.' \
-            'Bottom rank matching raised to confidence 0.66 and margin 0.05; uncertain ranks remain unrecognized instead of guessed.' \
-            'VersionName 0.12.54, versionCode 161.' > output/source/CHANGELOG-v0.12.54.txt
           echo "v0.12.53 full source remains archived separately; v0.12.54 patch and changed files staged."
           cd "$GITHUB_WORKSPACE"
       - name: Upload standalone APK
