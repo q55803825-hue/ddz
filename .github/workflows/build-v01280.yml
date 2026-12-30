@@ -54,8 +54,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$PROJECT_DIR/app/src/main/assets/bottom_joker_templates"
-          curl -L --fail -o small-source.jpg 'https://raw.githubusercontent.com/q55803825-hue/ddz/main/Screenshot_20261223_001934_com.huawei.photos.jpg'
-          curl -L --fail -o big-source.jpg 'https://raw.githubusercontent.com/q55803825-hue/ddz/main/Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg'
+          cp Screenshot_20261223_001934_com.huawei.photos.jpg small-source.jpg
+          cp Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg big-source.jpg
           python3 - <<'PY'
           from PIL import Image
           out = __import__('os').environ['PROJECT_DIR'] + '/app/src/main/assets/bottom_joker_templates'
