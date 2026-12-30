@@ -90,8 +90,11 @@ old='''            Slot(floatArrayOf(340f/2048f,34f/930f,370f/2048f,65f/930f),
 new='''            Slot(floatArrayOf(340f/2048f,34f/930f,370f/2048f,65f/930f),
                  floatArrayOf(332f/1830f,74f/830f,372f/1830f,116f/830f))'''
 if new not in s:
- if old not in s: raise SystemExit('third suit crop anchor missing')
- s=s.replace(old,new,1)
+ import re
+ pattern=r'            Slot\(floatArrayOf\(340f/2048f,34f/930f,370f/2048f,65f/930f\),\s*floatArrayOf\([^\n]+\)\)'
+ s2,n=re.subn(pattern,new.split("new='''")[1].split("'''")[0],s,count=1)
+ if n!=1: raise SystemExit('third suit slot not found by structural matcher')
+ s=s2
 old='''            val suitBitmap=cropBox(slot.suit)
             val suit=try { matcher.matchBottomSuit(suitBitmap) } finally { suitBitmap.recycle() }'''
 new='''            val suitBitmap=cropBox(slot.suit)
