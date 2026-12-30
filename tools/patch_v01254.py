@@ -24,7 +24,7 @@ new='''        // Recalibrated against the user's 2048x930 screenshot crop (sour
         // slot 3 clipped the Q. Rank glyphs and small suit pips now have separate tight boxes.
         val slots = listOf(
             Slot(floatArrayOf(282f/2048f,38f/930f,313f/2048f,75f/930f),
-                 floatArrayOf(284f/2048f,73f/930f,309f/930f,98f/930f)),
+                 floatArrayOf(284f/2048f,73f/930f,309f/2048f,98f/930f)),
             Slot(floatArrayOf(326f/2048f,38f/930f,353f/2048f,75f/930f),
                  floatArrayOf(327f/2048f,73f/930f,352f/2048f,98f/930f)),
             Slot(floatArrayOf(371f/2048f,38f/930f,403f/2048f,75f/930f),
