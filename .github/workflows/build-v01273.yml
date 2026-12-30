@@ -78,7 +78,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output/apk output/source
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/source/apk-badging.txt
-          grep -q "versionName='0.12.72'" output/source/apk-badging.txt
+          grep -q "versionName='0.12.73'" output/source/apk-badging.txt
           grep -q "versionCode='180'" output/source/apk-badging.txt
           cp "$APK" output/apk/DouDiZhuCounter-v0.12.73.apk
       - name: Package full source and change record
