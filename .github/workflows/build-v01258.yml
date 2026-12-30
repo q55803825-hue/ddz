@@ -48,8 +48,8 @@ jobs:
           mkdir -p project
           unzip -q "$SOURCE_ZIP" -d project
           echo "=== extracted Gradle project files ==="
-          find project -type f \\( -name settings.gradle.kts -o -name settings.gradle \\) -print
-          SETTINGS="$(find project -type f \\( -name settings.gradle.kts -o -name settings.gradle \\) -print -quit)"
+          find project -type f -name settings.gradle.kts -print
+          SETTINGS="$(find project -type f -name settings.gradle.kts -print -quit)"
           test -n "$SETTINGS"
           PROJECT_DIR="$(dirname "$SETTINGS")"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
