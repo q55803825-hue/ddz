@@ -17,7 +17,7 @@ if old not in s: raise SystemExit('bottom suit component filter width gate not f
 s=s.replace(old,new,1)
 needle='''        if (source.width < 2 || source.height < 2) return null to listOf("原始出牌区域尺寸无效=${source.width}x${source.height}")'''
 replacement=needle+'''
-        if (rankCenterX < 8 || rankCenterX > source.width - 8) return null to listOf("点数中心X=$rankCenterX过于贴近识别区域边缘，跳过花色裁剪，避免截取相邻区域")'''
+        if (rankCenterX < 8 || rankCenterX > source.width - 8) return null to listOf("点数中心X=${rankCenterX}过于贴近识别区域边缘，跳过花色裁剪，避免截取相邻区域")'''
 if needle not in s: raise SystemExit('suit crop edge guard anchor not found')
 s=s.replace(needle,replacement,1)
 rec.write_text(s,encoding='utf-8')
