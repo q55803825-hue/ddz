@@ -92,22 +92,11 @@ jobs:
             'Added a red 3 template extracted from the actual A-heart, 3-heart, Q-spade screenshot.' \
             'Bottom rank matching raised to confidence 0.66 and margin 0.05; uncertain ranks remain unrecognized instead of guessed.' \
             'VersionName 0.12.54, versionCode 161.' > output/source/CHANGELOG-v0.12.54.txt
-          python3 - "$PROJECT_DIR" "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.54-source.zip" <<'PY'
-          import os, sys, zipfile
-          root = os.path.abspath(sys.argv[1])
-          output = sys.argv[2]
-          parent = os.path.dirname(root)
-          with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-              for current, dirs, files in os.walk(root):
-                  dirs[:] = [d for d in dirs if d not in ("build", ".gradle")]
-                  for name in files:
-                      path = os.path.join(current, name)
-                      if os.path.islink(path):
-                          continue
-                      archive.write(path, os.path.relpath(path, parent))
-          PY
-          test -s "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.54-source.zip"
-          ls -lh "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.54-source.zip"
+          mkdir -p output/source/project
+          cp -a "$PROJECT_DIR"/. output/source/project/
+          find output/source/project -type d \( -name build -o -name .gradle \) -prune -exec rm -rf {} +
+          test -s output/source/project/app/src/main/assets/card_templates/3_bottom_real_01.png
+          echo "Complete project source and recognition samples staged."
           cd "$GITHUB_WORKSPACE"
       - name: Upload standalone APK
         uses: actions/upload-artifact@v4
