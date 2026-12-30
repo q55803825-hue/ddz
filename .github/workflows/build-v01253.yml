@@ -59,9 +59,9 @@ jobs:
           python3 tools/patch_v01253.py "$PROJECT_DIR"
           grep -q 'versionName = "0.12.53"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionCode = 160' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'maxHeightFraction = 0.18f' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -q 'rankBandFraction = 0.62f' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
-          grep -q 'pairBottomSuitsToRanks' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q 'recognizeBottomCards(full)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
+          grep -q 'useColorFamily = true' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
+          grep -q 'fun recognizeBottomCards' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
           grep -q '斗地主记牌器 0.12.53' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
@@ -83,9 +83,10 @@ jobs:
           cp "$PROJECT_DIR/app/build.gradle.kts" output/source/app-build.gradle.kts
           printf '%s\\n' \
             'Base: v0.12.52 verified source.' \
-            'Fix bottom rank scan: increase rank band from 0.32 to 0.62 because the old band cut off A/3/Q glyphs.' \
-            'Bottom suit pairing now matches each of three ranks to the nearest unique suit candidate by X position; candidate count need not equal three.' \
-            'Bottom log reports each rank/suit candidate X coordinate and successful per-card pair count.' \
+            'Fix root cause: old merged crop included the dark frame/background; connected-component extraction merged it into an oversized region and discarded all ranks.' \
+            'Bottom ranks and small suit pips are now independently cropped from each of the three card slots using calibrated 2048x930 coordinates.' \
+            'Suit matching uses red/black family filtering and a mini-card-specific margin; each card rank is paired only with its own suit crop.' \
+            'Bottom log reports per-card rank and suit separately, including missing detections.' \
             'VersionName 0.12.53, versionCode 160.' > output/source/CHANGELOG-v0.12.53.txt
           cd "$(dirname "$PROJECT_DIR")"
           zip -qr "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.53-source.zip" "$(basename "$PROJECT_DIR")"
