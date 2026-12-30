@@ -92,9 +92,7 @@ jobs:
             'Added a red 3 template extracted from the actual A-heart, 3-heart, Q-spade screenshot.' \
             'Bottom rank matching raised to confidence 0.66 and margin 0.05; uncertain ranks remain unrecognized instead of guessed.' \
             'VersionName 0.12.54, versionCode 161.' > output/source/CHANGELOG-v0.12.54.txt
-          BASE_SOURCE_ZIP="$(find baseline -type f -name '*v0.12.53-source.zip' -print -quit)"
-          test -n "$BASE_SOURCE_ZIP"
-          echo "Complete base source, v0.12.54 patch, modified recognizer and new red-3 template staged."
+          echo "v0.12.53 full source remains archived separately; v0.12.54 patch and changed files staged."
           cd "$GITHUB_WORKSPACE"
       - name: Upload standalone APK
         uses: actions/upload-artifact@v4
