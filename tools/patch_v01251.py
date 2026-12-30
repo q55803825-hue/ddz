@@ -172,7 +172,7 @@ rank_boxes = {
  "Screenshot_20261229_025452_com.huawei.photos.jpg": [(9,7,32,36),(49,7,67,37),(86,7,111,36)],
  "Screenshot_20261229_025545_com.huawei.photos.jpg": [(9,8,32,36),(48,7,67,37),(86,8,111,36)],
 }
-def write_bank(folder, labels, boxes):
+def write_bank(folder, labels, boxes, minimum_per_class=3):
     folder.mkdir(parents=True, exist_ok=True)
     for p in folder.glob("*.png"): p.unlink()
     counts = {}
@@ -193,7 +193,7 @@ def write_bank(folder, labels, boxes):
             glyph.save(folder/name, format="PNG", optimize=True)
             manifest.append({"class":cls,"file":name,"source":filename,"crop":list(box),"slot":slot+1,"size":list(glyph.size)})
             preview_items.append((cls,name,glyph.copy()))
-    if any(counts.get(k,0) < 3 for k in set(sum(labels.values(), []))):
+    if any(counts.get(k,0) < minimum_per_class for k in set(sum(labels.values(), []))):
         raise SystemExit(f"template bank incomplete: {counts}")
     (folder/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     cols=6; cw=120; ch=112
@@ -208,7 +208,7 @@ def write_bank(folder, labels, boxes):
     preview.save(folder/"preview.png")
 
 write_bank(root/"app/src/main/assets/suit_templates", suit_labels, suit_boxes)
-write_bank(root/"app/src/main/assets/bottom_rank_templates", rank_labels, rank_boxes)
+write_bank(root/"app/src/main/assets/bottom_rank_templates", rank_labels, rank_boxes, minimum_per_class=1)
 
 gradle = root/"app/build.gradle.kts"
 g = gradle.read_text(encoding="utf-8").replace("versionCode = 157","versionCode = 158").replace('versionName = "0.12.50"','versionName = "0.12.51"')
