@@ -36,7 +36,7 @@ jobs:
       - name: Download v0.12.71 complete source artifact
         uses: actions/download-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.71-完整源码及模拟器证据
+          name: 斗地主记牌器-v0.12.71-完整源码及修改记录
           path: baseline
           repository: q55803825-hue/ddz
           run-id: 52820770179
@@ -52,8 +52,8 @@ jobs:
           SETTINGS="$(find project -type f -name settings.gradle.kts -print -quit)"
           test -n "$SETTINGS"
           PROJECT_DIR="$(dirname "$SETTINGS")"
-          grep -q 'versionName = "0.12.72"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionCode = 179' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "0.12.71"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 178' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Apply v0.12.72 patch
         run: |
