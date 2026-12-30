@@ -152,3 +152,5 @@ m=main.read_text()
 if '斗地主记牌器 0.12.52' not in m: raise SystemExit('Visible version label not found')
 main.write_text(m.replace('斗地主记牌器 0.12.52','斗地主记牌器 0.12.53',1))
 print('Patched v0.12.53: per-card rank/suit crops, colour-family suit match, slot diagnostics')
+
+# Build trigger after validation marker fix.
