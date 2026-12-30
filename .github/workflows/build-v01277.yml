@@ -31,18 +31,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Download v0.12.75 complete source artifact
+      - name: Download v0.12.76 complete source artifact
         uses: actions/download-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.75-完整源码及实战样板
+          name: 斗地主记牌器-v0.12.76-完整源码及实战样板
           path: baseline
           repository: q55803825-hue/ddz
-          run-id: 52836219159
+          run-id: 52843527555
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Extract and verify baseline
         run: |
           set -euo pipefail
-          SOURCE_ZIP="$(find baseline -type f -name 'DouDiZhuCounter-v0.12.75-complete-source.zip' -print -quit)"
+          SOURCE_ZIP="$(find baseline -type f -name 'DouDiZhuCounter-v0.12.77-complete-source.zip' -print -quit)"
           test -n "$SOURCE_ZIP"
           unzip -t "$SOURCE_ZIP" | tail -3
           mkdir project
@@ -50,8 +50,8 @@ jobs:
           SETTINGS="$(find project -type f -name settings.gradle.kts -print -quit)"
           test -n "$SETTINGS"
           PROJECT_DIR="$(dirname "$SETTINGS")"
-          grep -q 'versionName = "0.12.75"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionCode = 182' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "0.12.76"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 183' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Patch bottom-card Joker recognition
         run: |
@@ -71,9 +71,9 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           mkdir -p output/apk output/source
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/source/apk-badging.txt
-          grep -q "versionName='0.12.76'" output/source/apk-badging.txt
-          grep -q "versionCode='183'" output/source/apk-badging.txt
-          cp "$APK" output/apk/DouDiZhuCounter-v0.12.76.apk
+          grep -q "versionName='0.12.77'" output/source/apk-badging.txt
+          grep -q "versionCode='184'" output/source/apk-badging.txt
+          cp "$APK" output/apk/DouDiZhuCounter-v0.12.77.apk
       - name: Package full source and change record
         run: |
           set -euo pipefail
@@ -83,16 +83,16 @@ jobs:
           cp -R "$PROJECT_DIR/." output/source/project/
           find output/source/project -type d \( -name .gradle -o -name .kotlin -o -name build \) -prune -exec rm -rf {} +
           cd output/source
-          zip -qr DouDiZhuCounter-v0.12.76-complete-source.zip project patch_v01277.py CHANGELOG-v0.12.76.txt apk-badging.txt
+          zip -qr DouDiZhuCounter-v0.12.77-complete-source.zip project patch_v01277.py CHANGELOG-v0.12.77.txt apk-badging.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.76-单独APK
-          path: output/apk/DouDiZhuCounter-v0.12.76.apk
+          name: 斗地主记牌器-v0.12.77-单独APK
+          path: output/apk/DouDiZhuCounter-v0.12.77.apk
           if-no-files-found: error
           retention-days: 90
       - uses: actions/upload-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.76-完整源码及修改记录
+          name: 斗地主记牌器-v0.12.77-完整源码及修改记录
           path: output/source/
           if-no-files-found: error
           retention-days: 90
