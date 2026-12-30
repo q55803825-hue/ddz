@@ -79,7 +79,7 @@ jobs:
           cp "$PROJECT_DIR/app/build.gradle.kts" output/source/
           cp -R "$PROJECT_DIR/app/src/main/assets" output/source/
           cp "$PROJECT_DIR/README.md" output/source/README.md
-          printf '%s\n' 'Base: verified v0.12.58 complete source and sample bank.' 'Added an isolated bottom-card rank template for the first red 8, cropped from the actual 2048x930 gameplay screenshot using the same calibrated rank ROI as live recognition.' 'The dedicated 8 sample is used only by bottom-card rank OCR; the general hand and opponent rank template banks and call sites remain unchanged.' 'Existing bottom suit templates, opponent recognition, own-hand recognition, logs, and UI behavior are preserved.' 'Version 0.12.59 / versionCode 166.' > output/source/CHANGELOG-v0.12.59.txt
+          printf '%s\n' 'Base: verified v0.12.58 complete source and sample bank.' 'Added an isolated bottom-card rank template for the first red 8, cropped using the live recognizer normalized ROI scaled to the actual 1830x830 screenshot.' 'The dedicated 8 sample is used only by bottom-card rank OCR; the general hand and opponent rank template banks and call sites remain unchanged.' 'Verified exact rank+suit bottom-card matching is highlighted green once in play history.' 'Verified remaining bottom-card bomb risk is blue in the remaining-card panel; ordinary bomb highlights remain green.' 'Logs remain bottom-card-only; own-hand and opponent recognition behavior is preserved.' 'Version 0.12.59 / versionCode 166.' > output/source/CHANGELOG-v0.12.59.txt
           cd "$(dirname "$PROJECT_DIR")"
           zip -qr "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.59-complete-source.zip" "$(basename "$PROJECT_DIR")"
       - uses: actions/upload-artifact@v4
