@@ -69,6 +69,15 @@ jobs:
               assert im.width >= 20 and im.height >= 60
               print(n, im.size)
           PY
+      - name: Upload original confirmed screenshots for crop calibration
+        uses: actions/upload-artifact@v4
+        with:
+          name: v01280-joker-source-screenshots-debug
+          path: |
+            small-source.jpg
+            big-source.jpg
+          if-no-files-found: error
+          retention-days: 7
       - name: Patch and verify
         run: |
           set -euxo pipefail
