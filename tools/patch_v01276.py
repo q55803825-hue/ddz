@@ -73,7 +73,7 @@ sub('CardTemplateMatcher.kt', '''    /** Dedicated big/small joker matching; ord
         }
         if(count<20 || maxX<minX || maxY<minY) return null
         val bw=maxX-minX+1;val bh=maxY-minY+1
-        if(bh.toFloat()/bw.coerceAtLeast(1)<2.4f) return null
+        if(bh.toFloat()/bw.coerceAtLeast(1)<1.5f) return null
         val tight=Bitmap.createBitmap(glyph,minX,minY,bw,bh)
         return try{matchJoker(tight)}finally{tight.recycle()}
     }
