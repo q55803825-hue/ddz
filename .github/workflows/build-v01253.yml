@@ -108,3 +108,5 @@ jobs:
 # Trigger build after workflow registration.
 
 # Re-run after patch script correction.
+
+# Trigger v0.12.53 build after workflow registration.
