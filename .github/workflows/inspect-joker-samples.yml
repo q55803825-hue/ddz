@@ -17,11 +17,22 @@ jobs:
           set -euo pipefail
           test -s Screenshot_20261223_001934_com.huawei.photos.jpg
           test -s Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg
+          python3 -m pip install --user Pillow
           python3 - <<'PY'
           from PIL import Image
           for p in ['Screenshot_20261223_001934_com.huawei.photos.jpg','Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg']:
               im=Image.open(p)
               print(p, im.size, im.mode)
+          from PIL import Image, ImageDraw
+          import os
+          os.makedirs('candidate-crops', exist_ok=True)
+          specs=[('Screenshot_20261223_001934_com.huawei.photos.jpg','small',(305,28,327,115)),('Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg','big',(305,28,327,115))]
+          for src,name,box in specs:
+              im=Image.open(src).convert('RGB')
+              crop=im.crop(box).resize((220,870))
+              crop.save(f'candidate-crops/{name}.png')
+              preview=im.crop((235,20,390,125)).resize((775,525))
+              preview.save(f'candidate-crops/{name}-context.png')
           PY
       - uses: actions/upload-artifact@v4
         with:
