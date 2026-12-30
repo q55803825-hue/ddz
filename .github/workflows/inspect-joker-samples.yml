@@ -40,5 +40,6 @@ jobs:
           path: |
             Screenshot_20261223_001934_com.huawei.photos.jpg
             Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg
+            candidate-crops/
           if-no-files-found: error
           retention-days: 7
