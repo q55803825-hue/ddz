@@ -17,7 +17,7 @@ s=cap.read_text()
 s=s.replace('imageRecognizer.recognizeSuitsWithPositions(bottomZone, minCenterYFraction = 0.18f)',
  'imageRecognizer.recognizeSuitsWithPositions(bottomZone, minCenterYFraction = 0.18f, maxHeightFraction = 0.24f)',1)
 start=s.index('    private fun logBottomRecognitionProgress() {')
-end=s.index('\\n    override fun onCreate()',start)
+end=s.index('\n    override fun onCreate()',start)
 new='''    private fun logBottomRecognitionProgress() {
         val ranks = cachedBottomRanks.take(3)
         val suits = cachedBottomSuits.take(3)
