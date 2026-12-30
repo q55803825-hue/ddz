@@ -9,7 +9,7 @@ source = repo / 'Screenshot_20261231_000843_com.huawei.photos.jpg'
 if not source.is_file():
     raise SystemExit(f'missing reference screenshot: {source}')
 entries = [
-    ('diamond', '9', (1466, 367, 1494, 408)),
+    ('diamond', '9', (1466, 380, 1494, 408)),
     ('heart',   '8', (1513, 374, 1541, 408)),
     ('spade',   '7', (1559, 374, 1588, 408)),
     ('club',    '6', (1606, 374, 1635, 408)),
