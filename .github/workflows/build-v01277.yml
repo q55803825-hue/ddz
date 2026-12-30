@@ -56,11 +56,11 @@ jobs:
       - name: Patch bottom-card Joker recognition
         run: |
           set -euxo pipefail
-          python3 tools/patch_v01276.py "$PROJECT_DIR"
+          python3 tools/patch_v01277.py "$PROJECT_DIR"
           grep -q 'versionName = "0.12.77"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionCode = 184' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q '斗地主记牌器 0.12.77' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
-          grep -q 'logBottomRecognitionProgress' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardTemplateMatcher.kt"
+          grep -q 'logBottomRecognitionProgress' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
           grep -q 'it.rank == "大" || it.rank == "小"' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CaptureService.kt"
       - name: Build APK and verify package metadata
         run: |
@@ -77,13 +77,13 @@ jobs:
       - name: Package full source and change record
         run: |
           set -euo pipefail
-          cp tools/patch_v01276.py output/source/
+          cp tools/patch_v01277.py output/source/
           cp "$PROJECT_DIR/CHANGELOG-v0.12.77.txt" output/source/
           mkdir -p output/source/project
           cp -R "$PROJECT_DIR/." output/source/project/
           find output/source/project -type d \( -name .gradle -o -name .kotlin -o -name build \) -prune -exec rm -rf {} +
           cd output/source
-          zip -qr DouDiZhuCounter-v0.12.76-complete-source.zip project patch_v01276.py CHANGELOG-v0.12.76.txt apk-badging.txt
+          zip -qr DouDiZhuCounter-v0.12.76-complete-source.zip project patch_v01277.py CHANGELOG-v0.12.76.txt apk-badging.txt
       - uses: actions/upload-artifact@v4
         with:
           name: 斗地主记牌器-v0.12.76-单独APK
