@@ -56,19 +56,19 @@ jobs:
           grep -q 'versionName = "0.12.74"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionCode = 181' "$PROJECT_DIR/app/build.gradle.kts"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-      - name: Crop and preserve seven genuine opponent suit samples
+      - name: Crop and preserve four clean shared opponent suit samples
         run: |
           set -euxo pipefail
-          echo 'Starting v0.12.75 sample extraction from 2376x1080 source, isolated rank-free diamond and suit glyph crops'
+          echo 'Starting v0.12.75 sample extraction from 2376x1080 source, four isolated rank-free suit glyph crops shared by upper/lower opponents'
           python3 tools/patch_v01275.py "$PROJECT_DIR" "$GITHUB_WORKSPACE"
           grep -q 'versionName = "0.12.75"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionCode = 182' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q '斗地主记牌器 0.12.75' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
           test -s "$PROJECT_DIR/reference_screenshots/Screenshot_20261231_000843_com.huawei.photos.jpg"
           test -s "$PROJECT_DIR/reference_screenshots/opponent_suit_crop_contact_sheet.png"
-          test "$(find "$PROJECT_DIR/app/src/main/assets/opponent_suit_templates" -name '*real_20261231_000843_*.png' | wc -l)" -eq 28
+          test "$(find "$PROJECT_DIR/app/src/main/assets/opponent_suit_templates" -name '*real_20261231_000843_*.png' | wc -l)" -eq 16
           grep -q '9♦' "$PROJECT_DIR/app/src/main/assets/opponent_suit_templates/manifest.json"
-          grep -q '3♥' "$PROJECT_DIR/app/src/main/assets/opponent_suit_templates/manifest.json"
+          grep -q '6♣' "$PROJECT_DIR/app/src/main/assets/opponent_suit_templates/manifest.json"
       - name: Build APK and verify package metadata
         run: |
           set -euo pipefail
