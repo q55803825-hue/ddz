@@ -92,11 +92,10 @@ jobs:
             'Added a red 3 template extracted from the actual A-heart, 3-heart, Q-spade screenshot.' \
             'Bottom rank matching raised to confidence 0.66 and margin 0.05; uncertain ranks remain unrecognized instead of guessed.' \
             'VersionName 0.12.54, versionCode 161.' > output/source/CHANGELOG-v0.12.54.txt
-          mkdir -p output/source/project
-          cp -a "$PROJECT_DIR"/. output/source/project/
-          find output/source/project -type d \( -name build -o -name .gradle \) -prune -exec rm -rf {} +
-          test -s output/source/project/app/src/main/assets/card_templates/3_bottom_real_01.png
-          echo "Complete project source and recognition samples staged."
+          BASE_SOURCE_ZIP="$(find baseline -type f -name '*v0.12.53-source.zip' -print -quit)"
+          test -n "$BASE_SOURCE_ZIP"
+          cp "$BASE_SOURCE_ZIP" output/source/DouDiZhuCounter-v0.12.53-base-source.zip
+          echo "Complete base source, v0.12.54 patch, modified recognizer and new red-3 template staged."
           cd "$GITHUB_WORKSPACE"
       - name: Upload standalone APK
         uses: actions/upload-artifact@v4
