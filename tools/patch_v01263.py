@@ -23,12 +23,12 @@ new='''                    val delta = multisetDelta(now, old)
                     if (relevant.isNotEmpty()) {
                         val sideName = if (side == "upper") "上家" else "下家"
                         val cards = relevant.joinToString("、") { i -> delta[i] + deltaSuits.getOrNull(i).orEmpty().ifBlank { "（花色未识别）" } }
-                        bottomRecognitionLog("$sideName打出底牌点数候选：$cards；连续3帧稳定确认；本次新增牌=${delta.joinToString("")}")
+                        bottomRecognitionLog("${sideName}打出底牌点数候选：$cards；连续3帧稳定确认；本次新增牌=${delta.joinToString("")}")
                         if (accepted) {
                             val actions = counter.lastBottomMatchActions()
-                            if (actions.isNotEmpty()) actions.forEach { bottomRecognitionLog("$sideName处理结果：$it") }
-                            else bottomRecognitionLog("$sideName处理结果：已记账，但没有可确认的底牌花色匹配；未高绿")
-                        } else bottomRecognitionLog("$sideName处理结果：新增出牌未通过记账校验；未消耗底牌身份、未高绿")
+                            if (actions.isNotEmpty()) actions.forEach { bottomRecognitionLog("${sideName}处理结果：$it") }
+                            else bottomRecognitionLog("${sideName}处理结果：已记账，但没有可确认的底牌花色匹配；未高绿")
+                        } else bottomRecognitionLog("${sideName}处理结果：新增出牌未通过记账校验；未消耗底牌身份、未高绿")
                     }
                     if (accepted) {
                         previous[side] = now; previousSuits[side] = currentSuits
