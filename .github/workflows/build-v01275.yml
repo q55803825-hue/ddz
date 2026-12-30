@@ -59,7 +59,7 @@ jobs:
       - name: Crop and preserve seven genuine opponent suit samples
         run: |
           set -euxo pipefail
-          echo 'Starting v0.12.75 sample extraction from 2376x1080 source, isolated complete suit glyph crops'
+          echo 'Starting v0.12.75 sample extraction from 2376x1080 source, strict suit-only glyph crops'
           python3 tools/patch_v01275.py "$PROJECT_DIR" "$GITHUB_WORKSPACE"
           grep -q 'versionName = "0.12.75"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionCode = 182' "$PROJECT_DIR/app/build.gradle.kts"
