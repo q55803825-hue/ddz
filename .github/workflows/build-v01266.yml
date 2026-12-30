@@ -1,0 +1,93 @@
+name: DDZ v0.12.66 opponent suit crop enlarged and matched against bottom templates
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-v01266.yml"
+      - "tools/patch_v01266.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find /usr/local/lib/android/sdk -type f -name sdkmanager -print -quit)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Download verified v0.12.64 complete source
+        uses: actions/download-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.64-完整源码及样板
+          path: baseline
+          repository: q55803825-hue/ddz
+          run-id: 52793906757
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract and verify baseline
+        run: |
+          set -euxo pipefail
+          SOURCE_ZIP="$(find baseline -type f -name 'DouDiZhuCounter-v0.12.64-complete-source.zip' -print -quit)"
+          test -n "$SOURCE_ZIP"
+          unzip -t "$SOURCE_ZIP" | tail -3
+          mkdir -p project
+          unzip -q "$SOURCE_ZIP" -d project
+          SETTINGS="$(find project -type f -name settings.gradle.kts -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionName = "0.12.64"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 171' "$PROJECT_DIR/app/build.gradle.kts"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Apply dedicated enlarged bottom-suit matching
+        run: |
+          set -euo pipefail
+          python3 tools/patch_v01266.py "$PROJECT_DIR"
+          grep -q 'versionName = "0.12.66"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 173' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'useBottomTemplates = true' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
+          grep -q 'matcher.matchBottomSuit(enlarged)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
+      - name: Build and verify APK
+        run: |
+          set -euo pipefail
+          gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
+          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p output/apk output/source
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/source/apk-badging.txt
+          grep -q "versionName='0.12.66'" output/source/apk-badging.txt
+          grep -q "versionCode='173'" output/source/apk-badging.txt
+          cp "$APK" output/apk/DouDiZhuCounter-v0.12.66.apk
+          cp tools/patch_v01266.py output/source/
+          cp "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/"*.kt output/source/
+          cp "$PROJECT_DIR/app/build.gradle.kts" output/source/
+          cp -R "$PROJECT_DIR/app/src/main/assets" output/source/
+          cp "$PROJECT_DIR/README.md" output/source/README.md
+          printf '%s\n' 'Base: verified v0.12.64 complete source and original sample assets.' 'When an opponent rank matches a tracked bottom-card rank, crop the suit glyph below that exact rank, isolate it, enlarge 3x, and match against bottom_suit_templates using the same matcher as original bottom-card recognition.' 'Unknown/ambiguous suit remains blank; no bottom identity is consumed and no high-green is triggered.' 'Own-hand recognition, joker recognition, and unrelated recognition paths remain unchanged.' 'Version 0.12.66 / versionCode 173.' > output/source/CHANGELOG-v0.12.66.txt
+          cd "$(dirname "$PROJECT_DIR")"
+          zip -qr "$GITHUB_WORKSPACE/output/source/DouDiZhuCounter-v0.12.66-complete-source.zip" "$(basename "$PROJECT_DIR")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.66-单独APK
+          path: output/apk/DouDiZhuCounter-v0.12.66.apk
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.66-完整源码及样板
+          path: output/source/
+          if-no-files-found: error
+          retention-days: 90
