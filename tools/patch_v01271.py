@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v0.12.71: rank-anchored opponent suit ROI and multi-scale matching."""
+"""v0.12.71: rank-anchored opponent suit ROI and multi-scale matching; source-package retry."""
 from pathlib import Path
 import sys, json
 from PIL import Image
