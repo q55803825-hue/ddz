@@ -9,16 +9,16 @@ source = repo / 'Screenshot_20261231_000843_com.huawei.photos.jpg'
 if not source.is_file():
     raise SystemExit(f'missing reference screenshot: {source}')
 entries = [
-    ('diamond', '9', (1129, 273, 1151, 301)),
-    ('heart',   '8', (1165, 273, 1187, 301)),
-    ('spade',   '7', (1201, 273, 1223, 301)),
-    ('club',    '6', (1237, 273, 1259, 301)),
-    ('spade',   '5', (1273, 273, 1295, 301)),
-    ('heart',   '4', (1309, 273, 1331, 301)),
-    ('heart',   '3', (1345, 273, 1367, 301)),
+    ('diamond', '9', (1466, 355, 1494, 392)),
+    ('heart',   '8', (1513, 355, 1541, 392)),
+    ('spade',   '7', (1559, 355, 1588, 392)),
+    ('club',    '6', (1606, 355, 1635, 392)),
+    ('spade',   '5', (1653, 355, 1681, 392)),
+    ('heart',   '4', (1700, 355, 1728, 392)),
+    ('heart',   '3', (1746, 355, 1775, 392)),
 ]
 im = Image.open(source).convert('RGB')
-if im.size != (1830, 830):
+if im.size != (2376, 1080):
     raise SystemExit(f'unexpected reference image size {im.size}; refusing guessed crops')
 op = root / 'app/src/main/assets/opponent_suit_templates'
 op.mkdir(parents=True, exist_ok=True)
