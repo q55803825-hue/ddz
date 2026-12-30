@@ -53,6 +53,7 @@ jobs:
       - name: Download and crop the two confirmed repository Joker samples
         run: |
           set -euo pipefail
+          python3 -m pip install --user Pillow
           mkdir -p "$PROJECT_DIR/app/src/main/assets/bottom_joker_templates"
           cp Screenshot_20261223_001934_com.huawei.photos.jpg small-source.jpg
           cp Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg big-source.jpg
