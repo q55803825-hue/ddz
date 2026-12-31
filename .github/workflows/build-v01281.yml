@@ -108,6 +108,23 @@ jobs:
           grep -q "versionName='0.12.81'" output/source/apk-badging.txt
           grep -q "versionCode='188'" output/source/apk-badging.txt
           cp "$APK" output/apk/DouDiZhuCounter-v0.12.81.apk
+          echo "BUILT_APK=$GITHUB_WORKSPACE/output/apk/DouDiZhuCounter-v0.12.81.apk" >> "$GITHUB_ENV"
+      - name: Install and launch on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set -euo pipefail
+            adb install -r "$BUILT_APK"
+            adb shell am start -n com.example.doudizhucounter/.MainActivity
+            sleep 8
+            adb shell pidof com.example.doudizhucounter
+            adb logcat -d -t 1200 | grep -E 'FATAL EXCEPTION|AndroidRuntime' && exit 1 || true
       - name: Package complete source, templates, and changelog
         run: |
           set -euo pipefail
