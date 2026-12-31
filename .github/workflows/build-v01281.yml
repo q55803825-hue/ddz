@@ -1,0 +1,137 @@
+name: DDZ v0.12.81 bottom Joker fix
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-v01281.yml"
+      - "tools/patch_v01281.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -1)"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Download v0.12.80 complete source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.80-完整源码及修改记录
+          path: baseline
+          repository: q55803825-hue/ddz
+          run-id: 52863886755
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract v0.12.80 source
+        run: |
+          set -euo pipefail
+          OUTER="$(find baseline -type f -name 'DouDiZhuCounter-v0.12.80-complete-source.zip' -print -quit)"
+          test -n "$OUTER"
+          mkdir -p unpacked
+          unzip -q "$OUTER" -d unpacked
+          PROJECT_DIR="$(dirname "$(find unpacked -type f -name settings.gradle.kts -print -quit)")"
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Create correctly aligned bottom-only Joker samples
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user Pillow
+          mkdir -p "$PROJECT_DIR/app/src/main/assets/bottom_joker_templates" "$PROJECT_DIR/reference_screenshots/bottom_joker_sources" output/debug
+          cp Screenshot_20261223_001934_com.huawei.photos.jpg "$PROJECT_DIR/reference_screenshots/bottom_joker_sources/小王-原图.jpg"
+          cp Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg "$PROJECT_DIR/reference_screenshots/bottom_joker_sources/大王-原图.jpg"
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import os
+          root=Path(os.environ['PROJECT_DIR'])
+          small=Image.open('Screenshot_20261223_001934_com.huawei.photos.jpg').convert('RGB')
+          big=Image.open('Screenshot_20261224_151512_www.yifuzhiming126.cn.jpg').convert('RGB')
+          assert small.size==(2376,1080), f'unexpected small source size: {small.size}'
+          assert big.size==(2376,1080), f'unexpected big source size: {big.size}'
+          small_crop=small.crop((360,39,378,144))
+          big_crop=big.crop((397,39,418,144))
+          out=root/'app/src/main/assets/bottom_joker_templates'
+          small_crop.save(out/'小.png')
+          big_crop.save(out/'大.png')
+          import numpy as np
+          def red_ratio(im):
+              a=np.asarray(im).astype('int16'); r,g,b=a[:,:,0],a[:,:,1],a[:,:,2]
+              ink=(a.mean(axis=2)<205)|((r>95)&(r>g*1.28)&(r>b*1.20))
+              red=(r>95)&(r>g*1.28)&(r>b*1.20)
+              return float(red[ink].mean()) if ink.any() else 0.0
+          sr=red_ratio(small_crop); br=red_ratio(big_crop)
+          assert sr<=0.10, f'small Joker sample is not monochrome: {sr}'
+          assert br>=0.18, f'big Joker sample is not colored red: {br}'
+          assert small_crop.height/small_crop.width>=4.0
+          assert big_crop.height/big_crop.width>=4.0
+          small_crop.resize((180,1050)).save('output/debug/小王-竖排字母样板.png')
+          big_crop.resize((210,1050)).save('output/debug/大王-竖排字母样板.png')
+          print('Verified samples:',small_crop.size,'red=',sr,big_crop.size,'red=',br)
+          PY
+      - name: Patch bottom Joker recognition and bump version
+        run: |
+          set -euo pipefail
+          python3 tools/patch_v01281.py "$PROJECT_DIR"
+          grep -q 'versionName = "0.12.81"' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q 'versionCode = 188' "$PROJECT_DIR/app/build.gradle.kts"
+          grep -q '斗地主记牌器 0.12.81' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
+          grep -q 'inkHeight >= glyph.height \\* 0.68f' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardTemplateMatcher.kt"
+          grep -q 'floatArrayOf(311f/2048f,34f/930f,326f/2048f,124f/930f)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
+          grep -q 'floatArrayOf(343f/2048f,34f/930f,361f/2048f,124f/930f)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
+      - name: Build APK and verify signature and version metadata
+        run: |
+          set -euo pipefail
+          gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
+          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p output/apk output/source
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/source/apk-badging.txt
+          grep -q "versionName='0.12.81'" output/source/apk-badging.txt
+          grep -q "versionCode='188'" output/source/apk-badging.txt
+          cp "$APK" output/apk/DouDiZhuCounter-v0.12.81.apk
+      - name: Package complete source, templates, and changelog
+        run: |
+          set -euo pipefail
+          cp tools/patch_v01281.py output/source/
+          cp "$PROJECT_DIR/CHANGELOG-v0.12.81.txt" output/source/
+          cp output/debug/*.png output/source/
+          mkdir -p output/source/project
+          cp -R "$PROJECT_DIR/." output/source/project/
+          find output/source/project -type d \( -name .gradle -o -name .kotlin -o -name build \) -prune -exec rm -rf {} +
+          cd output/source
+          zip -qr DouDiZhuCounter-v0.12.81-complete-source.zip project patch_v01281.py CHANGELOG-v0.12.81.txt apk-badging.txt *.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.81-单独APK
+          path: output/apk/DouDiZhuCounter-v0.12.81.apk
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.81-完整源码及修改记录
+          path: output/source/
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v01281-bottom-joker-template-preview
+          path: output/debug/
+          if-no-files-found: error
+          retention-days: 7
