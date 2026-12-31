@@ -69,8 +69,15 @@ replacement = '''    /**
         if (maxX < minX || maxY < minY || inkCount < 70) return false
         val inkWidth = maxX - minX + 1
         val inkHeight = maxY - minY + 1
-        return inkHeight >= glyph.height * 0.68f &&
-            inkHeight.toFloat() / inkWidth.coerceAtLeast(1) >= 3.0f
+        if (inkHeight < glyph.height * 0.68f ||
+            inkHeight.toFloat() / inkWidth.coerceAtLeast(1) < 3.0f) return false
+        // A narrow crop can also contain a tall ordinary rank-plus-suit pair (e.g. 4♣).
+        // Require coarse whole-word template resemblance before suppressing rank fallback.
+        val candidate = normalize(glyph)
+        val bestTemplateScore = bottomJokerTemplates.maxOfOrNull {
+            similarity(candidate.pixels, it.normalized.pixels)
+        } ?: return false
+        return bestTemplateScore >= 0.55f
     }
 '''
 matcher.write_text(s[:start] + replacement + s[end:])
@@ -90,5 +97,5 @@ assert '斗地主记牌器 0.12.81' in m
 assert 'floatArrayOf(278f/2048f,34f/930f,293f/2048f,124f/930f)' in r
 assert 'floatArrayOf(311f/2048f,34f/930f,326f/2048f,124f/930f)' in r
 assert 'floatArrayOf(343f/2048f,34f/930f,361f/2048f,124f/930f)' in r
-assert 'inkHeight >= glyph.height * 0.68f' in c
+assert 'bestTemplateScore >= 0.55f' in c
 print('Patched v0.12.81: bottom Joker only; own-hand and opponent recognition paths untouched.')
