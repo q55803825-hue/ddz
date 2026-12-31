@@ -106,7 +106,6 @@ jobs:
 '''
           source=source[:log_start]+replacement+source[log_end:]
           # Reset per-slot suppression when a new deal clears the old bottom-card log.
-          source=source.replace('lastBottomRecognitionSignature = ""', 'lastBottomRecognitionSignature = ""\\n                    lastBottomSlotLogSignatures.clear()', 1)
           cp.write_text(source)
           counter=(p/'app/src/main/java/com/example/doudizhucounter/CardCounter.kt').read_text()
           assert 'trackedBottomRanks()' in counter and 'blueHighlighted.add(index)' in counter and 'highlighted.add(index)' in counter, 'Joker identity/action logic missing'
