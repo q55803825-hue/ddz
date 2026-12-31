@@ -1,0 +1,113 @@
+name: DDZ v0.12.83 linked Joker fix build and verify
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-v01283.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -1)"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Download complete source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.81-完整源码及修改记录
+          path: baseline
+          repository: q55803825-hue/ddz
+          run-id: 52909787545
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Prepare and verify source
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="$PWD/baseline/project"
+          test -f "$PROJECT_DIR/settings.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardCounter.kt"
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1])
+          gp=p/'app/build.gradle.kts'
+          gradle=gp.read_text().replace('versionCode = 188','versionCode = 190').replace('versionName = "0.12.81"','versionName = "0.12.83"')
+          gp.write_text(gradle)
+          mp=p/'app/src/main/java/com/example/doudizhucounter/MainActivity.kt'
+          if mp.exists():
+              main=mp.read_text().replace('斗地主记牌器 0.12.81','斗地主记牌器 0.12.83')
+              mp.write_text(main)
+          cp=p/'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
+          capture=cp.read_text()
+          old='''            val highlight = count == 4 || (rank in listOf("大", "小") && bothJokersUnseen)
+            val bottomRisk = highlight && rank in state.trackedBottomRanks
+            val tint = when { bottomRisk -> 0xFF2196F3.toInt(); highlight -> 0xFF39FF14.toInt(); else -> Color.WHITE }'''
+          new='''            // A tracked bottom Joker links BOTH remaining Joker rows to blue.
+            // Do not gate this on both counts being exactly one: each remaining row
+            // is independently blue while its count is positive.
+            val bottomRisk = rank in state.trackedBottomRanks && count > 0
+            val highlight = count == 4
+            val tint = when { bottomRisk -> 0xFF2196F3.toInt(); highlight -> 0xFF39FF14.toInt(); else -> Color.WHITE }'''
+          assert old in capture, 'Expected old Joker highlight gate not found; refusing a no-op build'
+          capture=capture.replace(old,new,1)
+          cp.write_text(capture)
+          counter=(p/'app/src/main/java/com/example/doudizhucounter/CardCounter.kt').read_text()
+          assert 'trackedBottomRanks()' in counter and 'blueHighlighted.add(index)' in counter and 'highlighted.add(index)' in counter, 'Joker identity/action logic missing'
+          assert 'rank in state.trackedBottomRanks && count > 0' in capture, 'Linked blue renderer patch missing'
+          (p/'CHANGELOG-v0.12.83.txt').write_text('斗地主记牌器 0.12.83\\n- 修复余牌王高蓝显示：底牌王身份未消耗时，大王和小王两格分别按剩余数量同时高蓝，不再被“两格数量必须都为1”的条件拦截。\\n- 保留同色王出牌高蓝、异色王出牌高绿；任意王打出后，另一张王也解除底牌联动高亮。\\n- 上下家日志详细记录王的识别、底牌身份匹配、颜色判断、记账、身份消耗及余牌颜色变化。\\n')
+          (p/'王炸联动规则验证-v0.12.83.txt').write_text('验证规则：底牌大王尚未打出时，剩余大王和小王两格均高蓝；底牌小王尚未打出时同样如此。打出与底牌颜色相同的王，出牌记录高蓝；打出另一种王，出牌记录高绿；任意一张王打出后，剩余王恢复白色且不再联动。渲染层必须以 trackedBottomRanks 和该行剩余数量判断，不能要求两格数量都等于1。\\n')
+          print('v0.12.83 source patched and preflight passed')
+          PY
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Build APK and verify signature and version metadata
+        run: |
+          set -euo pipefail
+          gradle -p "$PROJECT_DIR" --no-daemon clean assembleDebug
+          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          mkdir -p output/apk output/source
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee output/source/apk-badging.txt
+          grep -q "versionName='0.12.83'" output/source/apk-badging.txt
+          grep -q "versionCode='190'" output/source/apk-badging.txt
+          cp "$APK" output/apk/DouDiZhuCounter-v0.12.83.apk
+      - name: Package complete source and changelog
+        run: |
+          set -euo pipefail
+          mkdir -p output/source/project
+          cp -R "$PROJECT_DIR/." output/source/project/
+          find output/source/project -type d \( -name .gradle -o -name .kotlin -o -name build \) -prune -exec rm -rf {} +
+          cp "$PROJECT_DIR/CHANGELOG-v0.12.83.txt" output/source/
+          cp "$PROJECT_DIR/王炸联动规则验证-v0.12.83.txt" output/source/
+          cd output/source
+          zip -qr DouDiZhuCounter-v0.12.83-complete-source.zip project CHANGELOG-v0.12.83.txt 王炸联动规则验证-v0.12.83.txt apk-badging.txt
+          unzip -t DouDiZhuCounter-v0.12.83-complete-source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.83-单独APK
+          path: output/apk/DouDiZhuCounter-v0.12.83.apk
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 斗地主记牌器-v0.12.83-完整源码及修改记录
+          path: output/source/
+          if-no-files-found: error
+          retention-days: 90
