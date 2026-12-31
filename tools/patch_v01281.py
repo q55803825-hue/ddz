@@ -39,6 +39,12 @@ new = '''            // Slot 1 may contain a Joker; use a narrow full-height ver
 if old not in s:
     raise SystemExit('Bottom-card slot block did not match expected v0.12.80 source')
 rec.write_text(s.replace(old, new, 1))
+s = rec.read_text()
+old_joker_call = 'val jokerRank = try { matcher.matchBottomJoker(jokerBitmap) } finally { jokerBitmap.recycle() }'
+new_joker_call = 'val jokerRank = try { if (jokerCandidate) matcher.matchBottomJoker(jokerBitmap) else null } finally { jokerBitmap.recycle() }'
+if old_joker_call not in s:
+    raise SystemExit('Bottom Joker match call did not match expected v0.12.80 source')
+rec.write_text(s.replace(old_joker_call, new_joker_call, 1))
 
 matcher = root / 'app/src/main/java/com/example/doudizhucounter/CardTemplateMatcher.kt'
 s = matcher.read_text()
