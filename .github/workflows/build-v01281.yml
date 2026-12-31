@@ -69,12 +69,14 @@ jobs:
           out=root/'app/src/main/assets/bottom_joker_templates'
           small_crop.save(out/'小.png')
           big_crop.save(out/'大.png')
-          import numpy as np
           def red_ratio(im):
-              a=np.asarray(im).astype('int16'); r,g,b=a[:,:,0],a[:,:,1],a[:,:,2]
-              ink=(a.mean(axis=2)<205)|((r>95)&(r>g*1.28)&(r>b*1.20))
-              red=(r>95)&(r>g*1.28)&(r>b*1.20)
-              return float(red[ink].mean()) if ink.any() else 0.0
+              total=0; red=0
+              for r,g,b in im.getdata():
+                  is_red=(r>95 and r>g*1.28 and r>b*1.20)
+                  if (r+g+b)/3 < 205 or is_red:
+                      total += 1
+                      if is_red: red += 1
+              return red/total if total else 0.0
           sr=red_ratio(small_crop); br=red_ratio(big_crop)
           assert sr<=0.10, f'small Joker sample is not monochrome: {sr}'
           assert br>=0.18, f'big Joker sample is not colored red: {br}'
@@ -91,7 +93,7 @@ jobs:
           grep -q 'versionName = "0.12.81"' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q 'versionCode = 188' "$PROJECT_DIR/app/build.gradle.kts"
           grep -q '斗地主记牌器 0.12.81' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/MainActivity.kt"
-          grep -q 'inkHeight >= glyph.height \\* 0.68f' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardTemplateMatcher.kt"
+          grep -Fq 'bestTemplateScore >= 0.55f' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardTemplateMatcher.kt"
           grep -q 'floatArrayOf(311f/2048f,34f/930f,326f/2048f,124f/930f)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
           grep -q 'floatArrayOf(343f/2048f,34f/930f,361f/2048f,124f/930f)' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
       - name: Build APK and verify signature and version metadata
