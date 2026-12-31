@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/build-v01284.yml"
-      - "tools/patch_v01285.py"
+      - "tools/patch_v01285b.py"
 permissions:
   contents: read
   actions: read
@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f baseline/project/settings.gradle.kts
-          python3 tools/patch_v01285.py baseline/project
+          python3 tools/patch_v01285b.py baseline/project
           echo "PROJECT_DIR=$PWD/baseline/project" >> "$GITHUB_ENV"
       - name: Build and verify
         run: |
