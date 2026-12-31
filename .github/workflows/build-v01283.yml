@@ -32,7 +32,7 @@ jobs:
       - name: Download complete source artifact
         uses: actions/download-artifact@v4
         with:
-          name: 斗地主记牌器-v0.12.81-完整源码及修改记录
+          name: 斗地主记牌器-v0.12.82-完整源码及修改记录
           path: baseline
           repository: q55803825-hue/ddz
           run-id: 52909787545
@@ -48,11 +48,11 @@ jobs:
           import sys
           p=Path(sys.argv[1])
           gp=p/'app/build.gradle.kts'
-          gradle=gp.read_text().replace('versionCode = 188','versionCode = 190').replace('versionName = "0.12.81"','versionName = "0.12.83"')
+          gradle=gp.read_text().replace('versionCode = 189','versionCode = 190').replace('versionName = "0.12.82"','versionName = "0.12.83"')
           gp.write_text(gradle)
           mp=p/'app/src/main/java/com/example/doudizhucounter/MainActivity.kt'
           if mp.exists():
-              main=mp.read_text().replace('斗地主记牌器 0.12.81','斗地主记牌器 0.12.83')
+              main=mp.read_text().replace('斗地主记牌器 0.12.82','斗地主记牌器 0.12.83')
               mp.write_text(main)
           cp=p/'app/src/main/java/com/example/doudizhucounter/CaptureService.kt'
           capture=cp.read_text()
