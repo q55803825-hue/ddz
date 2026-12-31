@@ -24,11 +24,7 @@ old = '''            Slot(floatArrayOf(311f/2048f,34f/930f,337f/2048f,64f/930f),
             Slot(floatArrayOf(340f/2048f,34f/930f,370f/2048f,65f/930f),
                  floatArrayOf(344f/2048f,64f/930f,365f/2048f,84f/930f),
                  floatArrayOf(340f/2048f,34f/930f,370f/2048f,84f/930f))'''
-new = '''            // Slot 1 may contain a Joker; use a narrow full-height vertical-letter ROI.
-            Slot(floatArrayOf(278f/2048f,34f/930f,305f/2048f,64f/930f),
-                 floatArrayOf(282f/2048f,64f/930f,300f/2048f,82f/930f),
-                 floatArrayOf(278f/2048f,34f/930f,293f/2048f,124f/930f)),
-            // Slot 2 small Joker: isolate the black vertical JOKER strip from adjacent artwork.
+new = '''            // Slot 2 small Joker: isolate the black vertical JOKER strip from adjacent artwork.
             Slot(floatArrayOf(311f/2048f,34f/930f,337f/2048f,64f/930f),
                  floatArrayOf(313f/2048f,64f/930f,332f/2048f,82f/930f),
                  floatArrayOf(311f/2048f,34f/930f,326f/2048f,124f/930f)),
@@ -39,6 +35,14 @@ new = '''            // Slot 1 may contain a Joker; use a narrow full-height ver
 if old not in s:
     raise SystemExit('Bottom-card slot block did not match expected v0.12.80 source')
 rec.write_text(s.replace(old, new, 1))
+s = rec.read_text()
+old_first_joker = 'floatArrayOf(278f/2048f,34f/930f,305f/2048f,82f/930f)'
+new_first_joker = 'floatArrayOf(278f/2048f,34f/930f,293f/2048f,124f/930f)'
+if old_first_joker not in s:
+    raise SystemExit('First bottom-card Joker ROI did not match expected v0.12.80 source')
+rec.write_text(s.replace(old_first_joker, new_first_joker, 1))
+s = rec.read_text()
+
 s = rec.read_text()
 old_joker_call = 'val jokerRank = try { matcher.matchBottomJoker(jokerBitmap) } finally { jokerBitmap.recycle() }'
 new_joker_call = 'val jokerRank = try { if (jokerCandidate) matcher.matchBottomJoker(jokerBitmap) else null } finally { jokerBitmap.recycle() }'
