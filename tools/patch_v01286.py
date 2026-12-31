@@ -1,6 +1,9 @@
 from pathlib import Path
-import sys
+import subprocess, sys
 r=Path(sys.argv[1])
+# First reapply all 0.12.85 fixes (Joker cross-colour accounting, linked remaining-row tint,
+# and per-bottom-card recognition logs) to the 0.12.82 baseline.
+subprocess.run([sys.executable, str(Path(__file__).with_name('patch_v01285b.py')), str(r)], check=True)
 # Fix the UI state: expose the linked Joker pair, not only the exact bottom Joker.
 f=r/'app/src/main/java/com/example/doudizhucounter/CardCounter.kt'
 s=f.read_text()
