@@ -70,39 +70,39 @@ jobs:
           # Keep the three-card linked blue rendering independent from the
           # individual remaining counts of the two Joker rows.
           log_start=source.index('    private fun logBottomRecognitionProgress() {')
-          log_end=source.index('\\n    // Reject only obviously unusable capture frames', log_start)
+          log_end=source.index('\n    // Reject only obviously unusable capture frames', log_start)
           replacement='''    private val lastBottomSlotLogSignatures = mutableMapOf<Int, String>()
 
-    private fun logBottomRecognitionProgress() {
-        val detections = cachedBottomDetections.sortedBy { it.slot }.associateBy { it.slot }
-        val detailBySlot = imageRecognizer.lastBottomRecognitionDiagnostics.mapNotNull { detail ->
-            val slot = Regex("第(\\\\d+)张底牌").find(detail)?.groupValues?.getOrNull(1)?.toIntOrNull()
-            if (slot == null) null else slot to detail
-        }.toMap()
-        for (slot in 1..3) {
-            val card = detections[slot]
-            val detail = detailBySlot[slot]
-            val line = when {
-                detail != null -> detail
-                card == null -> "第${slot}张底牌：本帧未返回该张识别结果；单张识别失败，等待下一帧重试"
-                card.rank == null -> "第${slot}张底牌：点数识别失败；花色未执行（点数未确认），等待下一帧重试"
-                card.rank == "大" || card.rank == "小" -> "第${slot}张底牌：点数识别成功：${card.rank}王；花色：不适用"
-                card.suit != null -> "第${slot}张底牌：点数识别成功：${card.rank}；花色识别成功：${card.suit}"
-                else -> "第${slot}张底牌：点数识别成功：${card.rank}；花色识别失败：未能确认花色，等待下一帧重试"
-            }
-            if (lastBottomSlotLogSignatures[slot] != line) {
-                bottomRecognitionLog(line)
-                lastBottomSlotLogSignatures[slot] = line
-            }
-        }
-        val allConfirmed = (1..3).all { slot ->
-            val card = detections[slot]
-            card != null && card.rank != null && ((card.rank == "大" || card.rank == "小") || card.suit != null)
-        }
-        val summary = if (allConfirmed) "三张底牌识别成功" else "底牌未全部识别，失败牌位已分别记录，等待下一帧重试"
-        if (lastBottomProgressMessage != summary) bottomRecognitionLog(summary)
-        lastBottomProgressMessage = summary
-    }
+          private fun logBottomRecognitionProgress() {
+              val detections = cachedBottomDetections.sortedBy { it.slot }.associateBy { it.slot }
+              val detailBySlot = imageRecognizer.lastBottomRecognitionDiagnostics.mapNotNull { detail ->
+                  val slot = Regex("第(\\\\d+)张底牌").find(detail)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                  if (slot == null) null else slot to detail
+              }.toMap()
+              for (slot in 1..3) {
+                  val card = detections[slot]
+                  val detail = detailBySlot[slot]
+                  val line = when {
+                      detail != null -> detail
+                      card == null -> "第${slot}张底牌：本帧未返回该张识别结果；单张识别失败，等待下一帧重试"
+                      card.rank == null -> "第${slot}张底牌：点数识别失败；花色未执行（点数未确认），等待下一帧重试"
+                      card.rank == "大" || card.rank == "小" -> "第${slot}张底牌：点数识别成功：${card.rank}王；花色：不适用"
+                      card.suit != null -> "第${slot}张底牌：点数识别成功：${card.rank}；花色识别成功：${card.suit}"
+                      else -> "第${slot}张底牌：点数识别成功：${card.rank}；花色识别失败：未能确认花色，等待下一帧重试"
+                  }
+                  if (lastBottomSlotLogSignatures[slot] != line) {
+                      bottomRecognitionLog(line)
+                      lastBottomSlotLogSignatures[slot] = line
+                  }
+              }
+              val allConfirmed = (1..3).all { slot ->
+                  val card = detections[slot]
+                  card != null && card.rank != null && ((card.rank == "大" || card.rank == "小") || card.suit != null)
+              }
+              val summary = if (allConfirmed) "三张底牌识别成功" else "底牌未全部识别，失败牌位已分别记录，等待下一帧重试"
+              if (lastBottomProgressMessage != summary) bottomRecognitionLog(summary)
+              lastBottomProgressMessage = summary
+          }
 '''
           source=source[:log_start]+replacement+source[log_end:]
           # Reset per-slot suppression when a new deal clears the old bottom-card log.
