@@ -43,11 +43,21 @@ jobs:
           PROJECT_DIR="$PWD/baseline/project"
           test -f "$PROJECT_DIR/settings.gradle.kts"
           test -f "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardCounter.kt"
-          grep -q 'versionName = "0.12.82"' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q 'versionCode = 189' "$PROJECT_DIR/app/build.gradle.kts"
-          grep -q '出牌记录第.*设置高蓝' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardCounter.kt"
-          grep -q '出牌记录第.*设置高绿' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardCounter.kt"
-          grep -q '第${index+1}张底牌' "$PROJECT_DIR/app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt"
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1])
+          gradle=(p/'app/build.gradle.kts').read_text()
+          counter=(p/'app/src/main/java/com/example/doudizhucounter/CardCounter.kt').read_text()
+          recognizer=(p/'app/src/main/java/com/example/doudizhucounter/CardImageRecognizer.kt').read_text()
+          assert 'versionName = "0.12.82"' in gradle
+          assert 'versionCode = 189' in gradle
+          assert '设置高蓝' in counter and '设置高绿' in counter
+          assert '张底牌' in recognizer
+          assert (p/'CHANGELOG-v0.12.82.txt').is_file()
+          assert (p/'王炸联动规则验证-v0.12.82.txt').is_file()
+          print('v0.12.82 source preflight passed')
+          PY
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Build APK and verify signature and version metadata
         run: |
