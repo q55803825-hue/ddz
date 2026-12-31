@@ -107,5 +107,6 @@ assert '斗地主记牌器 0.12.81' in m
 assert 'floatArrayOf(278f/2048f,34f/930f,293f/2048f,124f/930f)' in r
 assert 'floatArrayOf(311f/2048f,34f/930f,326f/2048f,124f/930f)' in r
 assert 'floatArrayOf(343f/2048f,34f/930f,361f/2048f,124f/930f)' in r
+assert r.count('Slot(floatArrayOf(') == 3
 assert 'bestTemplateScore >= 0.55f' in c
 print('Patched v0.12.81: bottom Joker only; own-hand and opponent recognition paths untouched.')
